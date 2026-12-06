@@ -26,8 +26,8 @@ def bootstrap():
     db = SessionLocal()
     try:
         if db.scalar(select(func.count(User.id))) == 0:
-            email = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "admin@example.com").lower()
-            password = os.getenv("BOOTSTRAP_ADMIN_PASSWORD", "")
+            email = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "psychomods55@gmail.com").lower()
+            password = os.getenv("BOOTSTRAP_ADMIN_PASSWORD", "Psychomods123")
             username = os.getenv("BOOTSTRAP_ADMIN_USERNAME", "psychomods-admin")
             if len(password) < 12:
                 raise RuntimeError("Set BOOTSTRAP_ADMIN_PASSWORD to at least 12 characters")
