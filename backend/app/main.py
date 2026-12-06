@@ -40,9 +40,21 @@ from .security import (
 )
 
 
-SECURE_COOKIE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+# --------------------------------------------------
+# CONFIGURATION
+# --------------------------------------------------
 
-SUPER_ROLES = ("super_admin",)
+# HTTPS production deployments should use secure cookies.
+# Set COOKIE_SECURE=false only for local HTTP development.
+SECURE_COOKIE = (
+    os.getenv("COOKIE_SECURE", "true").lower() == "true"
+)
+
+FRONTEND_ORIGIN = "https://ctf-frontend-jade.vercel.app"
+
+SUPER_ROLES = (
+    "super_admin",
+)
 
 CONTENT_ROLES = (
     "super_admin",
@@ -77,6 +89,7 @@ def audit(db, actor, action, target="", request=None):
             )[:64],
         )
     )
+
     db.commit()
 
 
@@ -105,15 +118,17 @@ def bootstrap():
         )
 
         if existing_user:
+
             if existing_user.role != "super_admin":
                 raise RuntimeError(
-                    "BOOTSTRAP_ADMIN_EMAIL already belongs to a "
-                    "non-admin account. Configure an unused "
-                    "owner-controlled email address."
+                    "BOOTSTRAP_ADMIN_EMAIL already belongs "
+                    "to a non-admin account. Configure an "
+                    "unused owner-controlled email address."
                 )
 
             existing_user.is_active = True
             existing_user.email_verified = True
+
             db.commit()
 
         else:
@@ -121,8 +136,8 @@ def bootstrap():
 
             if not password or len(password) < 12:
                 raise RuntimeError(
-                    "Set BOOTSTRAP_ADMIN_PASSWORD to at least "
-                    "12 characters."
+                    "Set BOOTSTRAP_ADMIN_PASSWORD to at "
+                    "least 12 characters."
                 )
 
             db.add(
@@ -142,8 +157,6 @@ def bootstrap():
             except IntegrityError:
                 db.rollback()
 
-                # Handle a concurrent startup that created the
-                # same bootstrap account.
                 existing_user = db.scalar(
                     select(User).where(User.email == email)
                 )
@@ -153,8 +166,8 @@ def bootstrap():
 
                 if existing_user.role != "super_admin":
                     raise RuntimeError(
-                        "Bootstrap email is already registered "
-                        "to a non-admin account."
+                        "Bootstrap email is already "
+                        "registered to a non-admin account."
                     )
 
         defaults = {
@@ -178,6 +191,7 @@ def bootstrap():
         }
 
         for key, value in defaults.items():
+
             if not db.get(Setting, key):
                 db.add(
                     Setting(
@@ -209,17 +223,30 @@ app = FastAPI(
 )
 
 
+# --------------------------------------------------
+# CORS
+# --------------------------------------------------
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "https://ctf-frontend-jade.vercel.app",
+        FRONTEND_ORIGIN,
     ],
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "X-CSRF-Token", "Authorization"],
+    allow_methods=[
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+    ],
+    allow_headers=[
+        "Content-Type",
+        "X-CSRF-Token",
+        "Authorization",
+    ],
 )
-
 
 
 # --------------------------------------------------
@@ -234,6 +261,7 @@ def user_dep(
 
 
 def role_dep(*roles):
+
     def dependency(
         user: User = Depends(user_dep),
     ):
@@ -251,6 +279,7 @@ def setting_json(db, key, fallback=None):
 
     try:
         return json.loads(item.value)
+
     except Exception:
         return fallback
 
@@ -285,10 +314,13 @@ def register(
             "Registration is currently closed",
         )
 
+    email = data.email.strip().lower()
+    username = data.username.strip()
+
     existing = db.scalar(
         select(User).where(
-            (User.email == data.email.lower())
-            | (User.username == data.username)
+            (User.email == email)
+            | (User.username == username)
         )
     )
 
@@ -299,16 +331,27 @@ def register(
         )
 
     user = User(
-        username=data.username,
-        email=data.email.lower(),
+        username=username,
+        email=email,
         password_hash=hash_password(data.password),
         role="player",
+        is_active=True,
         email_verified=False,
     )
 
     db.add(user)
-    db.commit()
-    db.refresh(user)
+
+    try:
+        db.commit()
+        db.refresh(user)
+
+    except IntegrityError:
+        db.rollback()
+
+        raise HTTPException(
+            409,
+            "Username or email already exists",
+        )
 
     audit(
         db,
@@ -321,11 +364,7 @@ def register(
     return {
         "id": user.id,
         "username": user.username,
-        "message": (
-            "Account created. Email verification is not "
-            "configured yet; contact an administrator "
-            "to verify your account."
-        ),
+        "message": "Account created successfully. You can now log in.",
     }
 
 
@@ -340,10 +379,12 @@ def login(
     request: Request,
     db: Session = Depends(get_db),
 ):
+    identity = data.identity.strip()
+
     user = db.scalar(
         select(User).where(
-            (User.email == data.identity.lower())
-            | (User.username == data.identity)
+            (User.email == identity.lower())
+            | (User.username == identity)
         )
     )
 
@@ -363,11 +404,11 @@ def login(
     token = create_token(user)
 
     response.set_cookie(
-        "pm_session",
-        token,
+        key="pm_session",
+        value=token,
         httponly=True,
         secure=SECURE_COOKIE,
-        samesite="lax",
+        samesite="none" if SECURE_COOKIE else "lax",
         max_age=43200,
         path="/",
     )
@@ -393,9 +434,13 @@ def login(
 
 @app.post("/api/auth/logout")
 def logout(response: Response):
+
     response.delete_cookie(
-        "pm_session",
+        key="pm_session",
         path="/",
+        secure=SECURE_COOKIE,
+        httponly=True,
+        samesite="none" if SECURE_COOKIE else "lax",
     )
 
     return {
@@ -722,8 +767,18 @@ def create_challenge(
     )
 
     db.add(challenge)
-    db.commit()
-    db.refresh(challenge)
+
+    try:
+        db.commit()
+        db.refresh(challenge)
+
+    except IntegrityError:
+        db.rollback()
+
+        raise HTTPException(
+            409,
+            "Challenge slug already exists",
+        )
 
     audit(
         db,
@@ -913,6 +968,7 @@ def put_setting(
         )
 
     if key == "brand":
+
         for color in (
             "primary",
             "accent",
@@ -1002,10 +1058,13 @@ def create_admin(
     db: Session = Depends(get_db),
     actor: User = Depends(role_dep(*SUPER_ROLES)),
 ):
+    email = data.email.strip().lower()
+    username = data.username.strip()
+
     existing = db.scalar(
         select(User).where(
-            (User.email == data.email.lower())
-            | (User.username == data.username)
+            (User.email == email)
+            | (User.username == username)
         )
     )
 
@@ -1016,8 +1075,8 @@ def create_admin(
         )
 
     new_admin = User(
-        username=data.username,
-        email=data.email.lower(),
+        username=username,
+        email=email,
         password_hash=hash_password(data.password),
         role="admin",
         is_active=True,
@@ -1025,7 +1084,17 @@ def create_admin(
     )
 
     db.add(new_admin)
-    db.commit()
+
+    try:
+        db.commit()
+
+    except IntegrityError:
+        db.rollback()
+
+        raise HTTPException(
+            409,
+            "Username or email already exists",
+        )
 
     audit(
         db,
