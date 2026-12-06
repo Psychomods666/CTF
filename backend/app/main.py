@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
+from sqlalchemy.exc import IntegrityError
 from .db import Base, engine, get_db, SessionLocal
 from .models import User, Challenge, Solve, Setting, AuditLog
 from .schemas import RegisterIn, LoginIn, ChallengeIn, UserRoleIn, SettingIn, SubmitFlagIn
@@ -21,27 +22,69 @@ def audit(db, actor, action, target="", request=None):
                     target=target[:160], ip=(request.client.host if request and request.client else "")[:64]))
     db.commit()
 
+
 def bootstrap():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         if db.scalar(select(func.count(User.id))) == 0:
             email = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "psychomods55@gmail.com").lower()
-            password = os.getenv("BOOTSTRAP_ADMIN_PASSWORD", "Psychomods123")
+            password = os.getenv("BOOTSTRAP_ADMIN_PASSWORD")
             username = os.getenv("BOOTSTRAP_ADMIN_USERNAME", "psychomods-admin")
-            if len(password) < 12:
-                raise RuntimeError("Set BOOTSTRAP_ADMIN_PASSWORD to at least 12 characters")
-            db.add(User(username=username, email=email, password_hash=hash_password(password),
-                        role="super_admin", is_active=True, email_verified=True))
-            db.commit()
+
+            if not password or len(password) < 12:
+                raise RuntimeError(
+                    "Set BOOTSTRAP_ADMIN_PASSWORD to at least 12 characters"
+                )
+
+            db.add(User(
+                username=username,
+                email=email,
+                password_hash=hash_password(password),
+                role="super_admin",
+                is_active=True,
+                email_verified=True
+            ))
+
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
+
+                existing_admin = db.scalar(
+                    select(User).where(
+                        User.email == email,
+                        User.role == "super_admin"
+                    )
+                )
+
+                if not existing_admin:
+                    raise
+
         defaults = {
-            "brand": {"name":"PSYCHOMODS CTF","tagline":"ENTER. EXPLORE. EXPLOIT.","primary":"#B7FF00","accent":"#5B18FF","background":"#050505"},
-            "world": {"enabled":True,"particles":True,"camera_speed":1,"environment":"neon-frontier"},
-            "site": {"registration_open":True,"maintenance_mode":False}
+            "brand": {
+                "name": "PSYCHOMODS CTF",
+                "tagline": "ENTER. EXPLORE. EXPLOIT.",
+                "primary": "#B7FF00",
+                "accent": "#5B18FF",
+                "background": "#050505"
+            },
+            "world": {
+                "enabled": True,
+                "particles": True,
+                "camera_speed": 1,
+                "environment": "neon-frontier"
+            },
+            "site": {
+                "registration_open": True,
+                "maintenance_mode": False
+            }
         }
+
         for key, value in defaults.items():
             if not db.get(Setting, key):
                 db.add(Setting(key=key, value=json.dumps(value)))
+
         db.commit()
     finally:
         db.close()
