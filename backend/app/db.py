@@ -1,11 +1,10 @@
-
 import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./psychomods.db")
 
-# Use the installed Psycopg 3 driver for PostgreSQL.
+# Use Psycopg 3 for PostgreSQL.
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace(
         "postgres://", "postgresql+psycopg://", 1
