@@ -252,4 +252,10 @@ def list_admins(db: Session = Depends(get_db), actor: User = Depends(role_dep(*S
 # Serve the frontend from the same origin as the API. This keeps the session cookie
 # first-party and avoids cross-origin cookie/CORS problems on Render.
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend" / "public"
-app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
+
+if FRONTEND_DIR.is_dir():
+    app.mount(
+        "/",
+        StaticFiles(directory=str(FRONTEND_DIR), html=True),
+        name="frontend"
+    )
