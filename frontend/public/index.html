@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050505"><meta name="description" content="PSYCHOMODS CTF — Enter the digital frontier.">
+<title>PSYCHOMODS CTF</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="world" aria-hidden="true"></canvas>
+<div class="noise"></div>
+<header class="topbar">
+  <a class="brand" href="#"><span class="brand-mark">⌘</span><span id="brandName">PSYCHOMODS<span class="lime">.</span></span><small>CTF</small></a>
+  <nav><a href="#missions">Missions</a><a href="#rankings">Rankings</a><a href="#about">About</a></nav>
+  <div class="top-actions"><span id="whoami" class="muted"></span><button id="loginOpen" class="btn ghost">LOGIN</button><button id="registerOpen" class="btn primary">JOIN ARENA</button><button id="logout" class="btn ghost hidden">LOGOUT</button></div>
+</header>
+<main>
+<section class="hero">
+  <div class="eyebrow"><span class="pulse"></span> CYBERSPACE IS ONLINE <span class="line"></span> CTF PLATFORM</div>
+  <h1>ENTER THE<br><span class="outline">DIGITAL</span> FRONTIER<span class="lime">.</span></h1>
+  <p id="tagline">Explore the unknown. Break the code. Capture the flag.</p>
+  <div class="hero-actions"><button class="btn primary large" id="enterWorld">ENTER THE WORLD <span>↗</span></button><a class="btn ghost large" href="#missions">EXPLORE MISSIONS</a></div>
+  <div class="hero-meta"><span>01 / THINK</span><span>02 / EXPLOIT</span><span>03 / DECODE</span><span>04 / CONQUER</span></div>
+</section>
+<section class="world-panel" id="worldPanel">
+  <div class="world-label"><span>LIVE WORLD MAP</span><span id="worldStatus">WORLD ENGINE / ACTIVE</span></div>
+  <div class="world-caption"><strong>THE FRONTIER</strong><span>Drag to explore · Select a node to filter missions</span></div>
+  <div class="world-nodes">
+    <button data-category="Web" style="--x:20%;--y:43%">WEB<span>01</span></button>
+    <button data-category="Crypto" style="--x:40%;--y:22%">CRYPTO<span>02</span></button>
+    <button data-category="Forensics" style="--x:63%;--y:36%">FORENSICS<span>03</span></button>
+    <button data-category="Network" style="--x:78%;--y:65%">NETWORK<span>04</span></button>
+    <button data-category="OSINT" style="--x:43%;--y:76%">OSINT<span>05</span></button>
+  </div>
+  <div class="world-foot"><span>SECTOR SELECTOR</span><span>NEURAL LINK ESTABLISHED</span></div>
+</section>
+<section id="missions" class="section">
+  <div class="section-head"><div><div class="eyebrow">MISSION DATABASE / 001</div><h2>ACTIVE <span class="lime">MISSIONS</span></h2></div><span class="muted" id="missionCount">AUTHENTICATE TO ACCESS</span></div>
+  <div class="filters"><button class="filter active" data-filter="All">ALL</button><button class="filter" data-filter="Web">WEB</button><button class="filter" data-filter="Crypto">CRYPTO</button><button class="filter" data-filter="Forensics">FORENSICS</button><button class="filter" data-filter="Network">NETWORK</button><button class="filter" data-filter="OSINT">OSINT</button></div>
+  <div id="challengeGrid" class="challenge-grid"><div class="empty">Log in to load available missions.</div></div>
+</section>
+<section id="rankings" class="section rankings">
+  <div class="section-head"><div><div class="eyebrow">GLOBAL COMPETITION / 002</div><h2>TOP <span class="lime">OPERATORS</span></h2></div><span class="muted">LIVE SCOREBOARD</span></div>
+  <div id="leaderboard" class="leaderboard"><div class="empty">No ranking data yet.</div></div>
+</section>
+<section id="admin" class="section admin-section hidden">
+  <div class="section-head"><div><div class="eyebrow">RESTRICTED ACCESS / 009</div><h2>ADMIN <span class="lime">CONTROL</span></h2></div><span class="muted" id="adminRole"></span></div>
+  <div class="admin-tabs"><button class="filter active" data-admin="overview">OVERVIEW</button><button class="filter" data-admin="challenges">CHALLENGES</button><button class="filter" data-admin="users">USERS</button><button class="filter" data-admin="settings">APPEARANCE</button><button class="filter" data-admin="audit">AUDIT LOG</button><button class="filter super-only hidden" data-admin="admins">ADMINS</button></div>
+  <div id="adminContent" class="admin-content"></div>
+</section>
+<section id="about" class="footer-cta"><div class="eyebrow">YOUR NEXT MOVE STARTS HERE</div><h2>THINK LIKE AN<br><span class="lime">ATTACKER.</span></h2><p>Train ethically. Compete fairly. Build real skills.</p><button class="btn primary large" id="footerJoin">JOIN THE ARENA ↗</button></section>
+</main>
+<footer><span>© <span id="year"></span> PSYCHOMODS CTF</span><span>BUILT FOR CURIOUS MINDS.</span><span>PLAY FAIR. HACK ETHICALLY.</span></footer>
+<div id="modal" class="modal hidden"><div class="modal-card"><button class="modal-close" id="modalClose">×</button><div class="eyebrow" id="modalEyebrow">AUTHENTICATION</div><h2 id="modalTitle">ACCESS THE ARENA</h2><form id="authForm"><label id="usernameWrap" class="hidden">USERNAME<input name="username" autocomplete="username" minlength="3" maxlength="32"></label><label id="emailWrap" class="hidden">EMAIL<input name="email" type="email" autocomplete="email"></label><label>EMAIL OR USERNAME<input name="identity" autocomplete="username"></label><label>PASSWORD<input name="password" type="password" autocomplete="current-password" minlength="12" required></label><button class="btn primary full" id="authSubmit">CONTINUE</button><p id="authSwitch" class="muted small"></p></form><div id="modalError" class="error"></div></div></div>
+<div id="toast" class="toast"></div>
+<script src="/app.js" defer></script>
+</body></html>
