@@ -209,22 +209,17 @@ app = FastAPI(
 )
 
 
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[],
+    allow_origins=[
+        "https://ctf-frontend-jade.vercel.app",
+    ],
     allow_credentials=True,
-    allow_methods=[
-        "GET",
-        "POST",
-        "PUT",
-        "PATCH",
-        "DELETE",
-    ],
-    allow_headers=[
-        "Content-Type",
-        "X-CSRF-Token",
-    ],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token", "Authorization"],
 )
+
 
 
 # --------------------------------------------------
