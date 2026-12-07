@@ -5,3 +5,52 @@
 @media(max-width:850px){nav{display:none}.topbar{padding:0 4vw}.hero{padding:100px 7vw 55px;min-height:580px}.world-panel{margin:0 4vw 70px;min-height:350px}.section{padding:30px 4vw 75px}.challenge-grid{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.topbar{height:65px}.brand{font-size:12px}.top-actions .btn{padding:9px;font-size:9px}.top-actions .muted{display:none}.hero{padding:85px 6vw 45px;min-height:520px}.hero h1{font-size:clamp(52px,16vw,78px)}.hero-meta{gap:12px;flex-wrap:wrap;margin-top:65px;font-size:8px}.hero-actions{flex-direction:column;align-items:stretch}.world-panel{min-height:330px}.world-nodes button{font-size:8px;padding:8px}.world-caption{bottom:15px;left:15px}.world-label,.world-foot{padding:12px;font-size:8px}.challenge-grid{grid-template-columns:1fr}.section-head{align-items:start;gap:15px;flex-direction:column}.rank-row{grid-template-columns:35px 1fr 65px 55px;padding:14px 10px;font-size:9px}.admin-form{grid-template-columns:1fr}.span2{grid-column:auto}.stats{grid-template-columns:repeat(2,1fr)}footer{gap:12px;flex-direction:column}.footer-cta{padding:75px 7vw}.modal-card{padding:27px 20px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* --------------------------------------------------
+   ADMIN CONTROL SURFACE + RESPONSIVE DATA TABLES
+-------------------------------------------------- */
+.admin-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:18px}
+.admin-panel-head h3{margin-bottom:6px}
+.block{display:block}
+.table-scroll{width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.data-table{width:100%;min-width:680px;border-collapse:separate;border-spacing:0}
+.data-table th{font:500 10px "DM Mono",monospace;letter-spacing:.12em;color:var(--lime);text-align:left;padding:13px 12px;border-bottom:1px solid #b7ff0030;white-space:nowrap}
+.data-table td{padding:13px 12px;border-bottom:1px solid #ffffff12;color:#d7d9d3;font-size:12px;vertical-align:middle}
+.data-table tbody tr{transition:background .25s ease}
+.data-table tbody tr:hover{background:#b7ff0009}
+.data-table small{font-size:10px;margin-top:4px}
+.data-table select{max-width:170px;background:#080b09;color:#f2f2ee;border:1px solid #b7ff0040;border-radius:7px;padding:8px;font:11px "DM Mono",monospace}
+.action-cell{display:flex;gap:7px;white-space:nowrap}
+.admin-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.admin-form .span2{grid-column:1/-1}
+.admin-form label{display:flex;flex-direction:column;gap:7px}
+.admin-form label>input:not([type=checkbox]),.admin-form select,.admin-form textarea{width:100%;min-width:0}
+.admin-form textarea{min-height:110px;resize:vertical}
+.admin-form input,.admin-form select,.admin-form textarea{accent-color:var(--lime)}
+.admin-form input[type=checkbox]{width:16px;height:16px;accent-color:var(--lime)}
+.challenge-editor{margin-top:18px;padding-top:18px;border-top:1px solid #ffffff18}
+.form-actions{display:flex;gap:10px;flex-wrap:wrap}
+.inline-check{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.audit-filters{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;margin:18px 0}
+.audit-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;font:10px "DM Mono",monospace;color:#aeb3a8}
+.audit-pagination button:disabled{opacity:.35;cursor:not-allowed}
+.filter.danger{border-color:#ff5d6c66;color:#ff9ba4}
+.filter.danger:hover{background:#ff5d6c18}
+.stat,.challenge-card,.panel{transform:translateZ(0)}
+.challenge-card{transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .35s,box-shadow .35s}
+.challenge-card:hover{transform:translateY(-5px);border-color:#b7ff0066;box-shadow:0 18px 55px #0009,0 0 30px #b7ff0010}
+.btn,.filter{transition:transform .2s ease,background .25s ease,border-color .25s,box-shadow .25s}
+.btn:active,.filter:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+@media(max-width:760px){
+  .admin-panel-head{flex-direction:column;align-items:stretch}
+  .admin-form,.audit-filters{grid-template-columns:1fr}
+  .admin-form .span2{grid-column:auto}
+  .data-table{min-width:720px}
+  .audit-pagination{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){
+  .challenge-card,.btn,.filter,.data-table tbody tr{transition:none!important}
+  .challenge-card:hover{transform:none}
+}
