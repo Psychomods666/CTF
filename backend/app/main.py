@@ -283,6 +283,23 @@ app.add_middleware(
 
 
 # --------------------------------------------------
+# BROWSER ORIGIN / CSRF GUARD
+# --------------------------------------------------
+
+@app.middleware("http")
+async def enforce_browser_origin(request: Request, call_next):
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        origin = request.headers.get("origin")
+        if origin:
+            allowed = origin in FRONTEND_ORIGINS or bool(re.fullmatch(
+                r"https://[a-zA-Z0-9-]+-ashwinjm2005-4318s-projects\\.vercel\\.app", origin
+            ))
+            if not allowed:
+                return Response("Untrusted request origin", status_code=403)
+    return await call_next(request)
+
+
+# --------------------------------------------------
 # EMAIL VERIFICATION DELIVERY
 # --------------------------------------------------
 
