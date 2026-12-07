@@ -1051,8 +1051,9 @@ async function applyConfig() {
     worldCameraSpeed = Number(c.world?.camera_speed || 1);
     document.body.classList.toggle("ui-particles-off", c.interface?.particles === false);
     const motion = Number(c.interface?.motion_intensity ?? 75);
-    document.body.classList.toggle("motion-off", motion === 0);
+    document.body.classList.toggle("motion-off", motion === 0 || worldReducedMotion);
     document.body.classList.toggle("world-particles-off", c.world?.particles === false);
+    if (motion === 0 || worldReducedMotion) draw();
     if (c.interface?.boot_intro === false) {
       const boot = $("#bootScreen");
       if (boot) boot.remove();
@@ -1075,6 +1076,8 @@ const ctx = canvas.getContext("2d");
 
 let W, H;
 let worldCameraSpeed = 1;
+let worldPixelRatio = Math.min(window.worldPixelRatio || 1, 2);
+const worldReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let pts = [];
 
 let pointer = {
@@ -1083,15 +1086,16 @@ let pointer = {
 };
 
 function resize() {
-  W = canvas.width = innerWidth * devicePixelRatio;
-  H = canvas.height = innerHeight * devicePixelRatio;
+  worldPixelRatio = Math.min(window.worldPixelRatio || 1, 2);
+  W = canvas.width = innerWidth * worldPixelRatio;
+  H = canvas.height = innerHeight * worldPixelRatio;
 
   canvas.style.width = innerWidth + "px";
   canvas.style.height = innerHeight + "px";
 
   pts = Array.from(
     {
-      length: Math.min(85, Math.floor(innerWidth / 15))
+      length: Math.min(innerWidth < 600 ? 42 : 72, Math.floor(innerWidth / 17))
     },
     () => ({
       x: Math.random() * W,
@@ -1107,21 +1111,22 @@ function draw() {
   ctx.clearRect(0, 0, W, H);
 
   for (const p of pts) {
-    p.x += p.vx * devicePixelRatio * worldCameraSpeed;
-    p.y += p.vy * devicePixelRatio * worldCameraSpeed;
+    const movement = document.body.classList.contains("motion-off") ? 0 : 1;
+    p.x += p.vx * worldPixelRatio * worldCameraSpeed * movement;
+    p.y += p.vy * worldPixelRatio * worldCameraSpeed * movement;
 
     if (p.x < 0 || p.x > W) p.vx *= -1;
     if (p.y < 0 || p.y > H) p.vy *= -1;
 
     const dx =
-      p.x - pointer.x * devicePixelRatio;
+      p.x - pointer.x * worldPixelRatio;
 
     const dy =
-      p.y - pointer.y * devicePixelRatio;
+      p.y - pointer.y * worldPixelRatio;
 
     const d = Math.hypot(dx, dy);
 
-    if (d < 110 * devicePixelRatio && d > 0) {
+    if (d < 110 * worldPixelRatio && d > 0) {
       p.x += dx / d * 0.18;
       p.y += dy / d * 0.18;
     }
@@ -1131,7 +1136,7 @@ function draw() {
     ctx.arc(
       p.x,
       p.y,
-      p.r * devicePixelRatio,
+      p.r * worldPixelRatio,
       0,
       Math.PI * 2
     );
@@ -1150,11 +1155,11 @@ function draw() {
         a.y - b.y
       );
 
-      if (d < 115 * devicePixelRatio) {
+      if (d < 115 * worldPixelRatio) {
         ctx.strokeStyle =
-          `rgba(183,255,0,${(1 - d / (115 * devicePixelRatio)) * 0.13})`;
+          `rgba(183,255,0,${(1 - d / (115 * worldPixelRatio)) * 0.13})`;
 
-        ctx.lineWidth = devicePixelRatio;
+        ctx.lineWidth = worldPixelRatio;
 
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
@@ -1164,10 +1169,15 @@ function draw() {
     }
   }
 
-  requestAnimationFrame(draw);
+  if (!worldReducedMotion && !document.body.classList.contains("motion-off")) {
+    requestAnimationFrame(draw);
+  }
 }
 
-addEventListener("resize", resize);
+addEventListener("resize", () => {
+  resize();
+  if (worldReducedMotion || document.body.classList.contains("motion-off")) draw();
+});
 
 addEventListener("pointermove", e => {
   pointer = {
