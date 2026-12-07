@@ -286,7 +286,7 @@ app.add_middleware(
 # --------------------------------------------------
 
 def smtp_ready():
-    required = ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM")
+    required = ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM", "API_PUBLIC_URL")
     return all(os.getenv(name) for name in required)
 
 
