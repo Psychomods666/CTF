@@ -86,3 +86,5 @@ body:not(.motion-off) .boot-logo-wrap{animation-duration:var(--motion-logo-durat
 :root[data-environment="data-core"] #world{filter:hue-rotate(220deg) saturate(1.25)}
 :root[data-environment="neon-frontier"] #world{filter:none}
 body.ui-particles-off .noise{display:none!important}
+
+body.logo-hidden .brand-logo,body.logo-hidden .boot-logo-wrap{display:none!important}
