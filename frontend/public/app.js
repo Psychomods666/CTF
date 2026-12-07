@@ -1020,6 +1020,15 @@ async function applyConfig() {
     document.documentElement.style.setProperty("--motion-intensity", String(Number(c.interface?.motion_intensity ?? 75) / 100));
     document.documentElement.style.setProperty("--glow-intensity", String(Number(c.interface?.glow_intensity ?? 45) / 100));
     document.documentElement.dataset.density = c.interface?.density || "comfortable";
+    const motion = Number(c.interface?.motion_intensity ?? 75);
+    document.body.classList.toggle("motion-off", motion === 0);
+    document.body.classList.toggle("world-particles-off", c.world?.particles === false);
+    if (c.interface?.boot_intro === false) {
+      const boot = $("#bootScreen");
+      if (boot) boot.remove();
+      document.body.classList.remove("is-booting");
+      document.body.classList.add("boot-reveal");
+    }
     await loadLeaderboard();
 
   } catch (e) {
