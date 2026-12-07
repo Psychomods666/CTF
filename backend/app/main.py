@@ -4,9 +4,11 @@ import json
 import re
 import secrets
 import hashlib
+import smtplib
+from email.message import EmailMessage
 from pathlib import Path
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from fastapi import (
     FastAPI,
@@ -32,6 +34,7 @@ from .schemas import (
     SettingIn,
     SubmitFlagIn,
     ChallengeUpdateIn,
+    VerificationResendIn,
 )
 from .security import (
     hash_password,
@@ -280,6 +283,82 @@ app.add_middleware(
 
 
 # --------------------------------------------------
+# BROWSER ORIGIN / CSRF GUARD
+# --------------------------------------------------
+
+@app.middleware("http")
+async def enforce_browser_origin(request: Request, call_next):
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        origin = request.headers.get("origin")
+        if origin:
+            allowed = origin in FRONTEND_ORIGINS or bool(re.fullmatch(
+                r"https://[a-zA-Z0-9-]+-ashwinjm2005-4318s-projects\.vercel\.app", origin
+            ))
+            if not allowed:
+                return Response("Untrusted request origin", status_code=403)
+    return await call_next(request)
+
+
+# --------------------------------------------------
+# EMAIL VERIFICATION DELIVERY
+# --------------------------------------------------
+
+def smtp_ready():
+    required = ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM", "API_PUBLIC_URL")
+    return all(os.getenv(name) for name in required)
+
+
+def send_verification_email(email, username, token):
+    if not smtp_ready():
+        raise RuntimeError("Email verification is not configured. Set SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM and API_PUBLIC_URL.")
+    host = os.environ["SMTP_HOST"]
+    port = int(os.getenv("SMTP_PORT", "465"))
+    frontend_url = os.getenv("FRONTEND_URL", FRONTEND_ORIGINS[0] if FRONTEND_ORIGINS else "")
+    verify_url = os.getenv("API_PUBLIC_URL", "").rstrip("/") + "/api/auth/verify?token=" + token
+    message = EmailMessage()
+    message["Subject"] = "Verify your PSYCHOMODS CTF operator account"
+    message["From"] = os.environ["SMTP_FROM"]
+    message["To"] = email
+    message.set_content(
+        f"Hello {username},\n\n"
+        "Verify your PSYCHOMODS CTF account using the link below. "
+        "This link expires in 30 minutes.\n\n"
+        f"{verify_url}\n\n"
+        "If you did not request this account, you can ignore this email."
+    )
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=15) as server:
+            server.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=15) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+            server.send_message(message)
+
+
+def issue_verification(db, user):
+    # Store only a SHA-256 digest; the raw token exists only in the email.
+    for item in db.scalars(select(Setting).where(Setting.key.like("verify_%"))).all():
+        try:
+            if json.loads(item.value).get("user_id") == user.id:
+                db.delete(item)
+        except Exception:
+            continue
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    expires = datetime.now(timezone.utc) + timedelta(minutes=30)
+    db.add(Setting(
+        key="verify_" + token_hash,
+        value=json.dumps({"user_id": user.id, "expires_at": expires.isoformat()}),
+    ))
+    db.commit()
+    send_verification_email(user.email, user.username, token)
+
+
+# --------------------------------------------------
 # AUTHENTICATION HELPERS
 # --------------------------------------------------
 
@@ -287,7 +366,11 @@ def user_dep(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    return current_user(request, db)
+    user = current_user(request, db)
+    site = setting_json(db, "site", {})
+    if site.get("maintenance_mode") is True and user.role not in set(ADMIN_ROLES) | set(CONTENT_ROLES):
+        raise HTTPException(503, "PSYCHOMODS CTF is under maintenance. Please try again soon.")
+    return user
 
 
 def role_dep(*roles):
@@ -330,14 +413,44 @@ def competition_state(db):
     except ValueError:
         start = end = None
     now = datetime.now(timezone.utc)
-    if status in ("live", "upcoming"):
+    # Preserve an explicitly configured upcoming state when no start date is set.
+    # A live event may still transition automatically from its schedule.
+    if status == "live":
         if start and now < start:
             status = "upcoming"
         elif end and now > end:
             status = "completed"
-        else:
+    elif status == "upcoming":
+        if end and now > end:
+            status = "completed"
+        elif start and now >= start:
             status = "live"
     return config, status, start, end
+
+
+# --------------------------------------------------
+# PRIVACY-SAFE WORLD TELEMETRY
+# --------------------------------------------------
+
+@app.get("/api/world/telemetry")
+def world_telemetry(db: Session = Depends(get_db)):
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    captures = db.scalar(
+        select(func.count(Solve.id)).where(Solve.solved_at >= since)
+    ) or 0
+    active_operators = db.scalar(
+        select(func.count(func.distinct(Solve.user_id))).where(Solve.solved_at >= since)
+    ) or 0
+    published = db.scalar(
+        select(func.count(Challenge.id)).where(Challenge.published == True)
+    ) or 0
+    return {
+        "window": "24h",
+        "captures": int(captures),
+        "active_operators": int(active_operators),
+        "published_missions": int(published),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 # --------------------------------------------------
@@ -362,7 +475,13 @@ def register(
     request: Request,
     db: Session = Depends(get_db),
 ):
+    if not smtp_ready():
+        raise HTTPException(503, "Account verification email is not configured yet. Please contact the platform administrator.")
+
     site = setting_json(db, "site", {})
+
+    if site.get("maintenance_mode") is True:
+        raise HTTPException(503, "Registration is unavailable during maintenance.")
 
     if site.get("registration_open") is False:
         raise HTTPException(
@@ -409,6 +528,11 @@ def register(
             "Username or email already exists",
         )
 
+    try:
+        issue_verification(db, user)
+    except Exception:
+        raise HTTPException(503, "Account created but verification email could not be sent. Use the resend verification option after the mail service is restored.")
+
     audit(
         db,
         user,
@@ -420,7 +544,8 @@ def register(
     return {
         "id": user.id,
         "username": user.username,
-        "message": "Account created successfully. You can now log in.",
+        "message": "Account created. Check your email to verify it before logging in.",
+        "verification_required": True,
     }
 
 
@@ -457,6 +582,9 @@ def login(
             "Invalid credentials",
         )
 
+    if not user.email_verified:
+        raise HTTPException(403, "Verify your email address before logging in.")
+
     token = create_token(user)
 
     response.set_cookie(
@@ -482,6 +610,61 @@ def login(
         "username": user.username,
         "role": user.role,
     }
+
+
+# --------------------------------------------------
+# AUTH: VERIFY / RESEND EMAIL
+# --------------------------------------------------
+
+@app.get("/api/auth/verify")
+def verify_email(token: str, db: Session = Depends(get_db)):
+    if not token or len(token) > 256:
+        raise HTTPException(400, "Invalid verification token")
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    key = "verify_" + token_hash
+    record = db.get(Setting, key)
+    if not record:
+        raise HTTPException(400, "Verification link is invalid or has already been used")
+    try:
+        payload = json.loads(record.value)
+        expires = datetime.fromisoformat(payload["expires_at"])
+    except Exception:
+        db.delete(record)
+        db.commit()
+        raise HTTPException(400, "Verification link is invalid")
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) > expires:
+        db.delete(record)
+        db.commit()
+        raise HTTPException(400, "Verification link expired. Request a new one.")
+    user = db.get(User, int(payload["user_id"]))
+    if not user:
+        db.delete(record)
+        db.commit()
+        raise HTTPException(404, "Account not found")
+    user.email_verified = True
+    db.delete(record)
+    db.commit()
+    return {"message": "Email verified. You can now log in."}
+
+
+@app.post("/api/auth/verification/resend")
+def resend_verification(data: VerificationResendIn, db: Session = Depends(get_db)):
+    identity = data.identity.strip()
+    user = db.scalar(select(User).where(
+        (User.email == identity.lower()) | (User.username == identity)
+    ))
+    # Avoid disclosing whether an email address or username is registered.
+    if not user or user.email_verified or not user.is_active:
+        return {"message": "If the account needs verification, a new link will be sent."}
+    if not smtp_ready():
+        raise HTTPException(503, "Email verification service is temporarily unavailable.")
+    try:
+        issue_verification(db, user)
+    except Exception:
+        raise HTTPException(503, "Verification email could not be sent. Try again later.")
+    return {"message": "If the account needs verification, a new link will be sent."}
 
 
 # --------------------------------------------------
@@ -572,6 +755,8 @@ def challenges(
             "difficulty": c.difficulty,
             "points": c.points,
             "description": c.description,
+            "tags": (setting_json(db, f"challenge_meta_{c.id}", {}) or {}).get("tags", []),
+            "hints_available": len((setting_json(db, f"challenge_meta_{c.id}", {}) or {}).get("hints", [])),
             "solved": c.id in solved,
         }
         for c in rows
@@ -637,15 +822,44 @@ def submit(
             "Incorrect flag",
         )
 
+    meta = setting_json(db, f"challenge_meta_{challenge.id}", {}) or {}
+    hint_prefix = f"hint_{user.id}_{challenge.id}_"
+    unlocked_hints = db.scalars(
+        select(Setting).where(Setting.key.like("hint_%"))
+    ).all()
+    penalty = sum(
+        int(json.loads(item.value).get("penalty", 0))
+        for item in unlocked_hints
+        if item.key.startswith(hint_prefix)
+    )
+    awarded_points = max(0, challenge.points - penalty)
+
     db.add(
         Solve(
             user_id=user.id,
             challenge_id=challenge.id,
-            points_awarded=challenge.points,
+            points_awarded=awarded_points,
         )
     )
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # A parallel submission may have won the unique user/challenge race.
+        db.rollback()
+        already_solved = db.scalar(
+            select(Solve).where(
+                Solve.user_id == user.id,
+                Solve.challenge_id == challenge.id,
+            )
+        )
+        if already_solved:
+            return {
+                "correct": True,
+                "already_solved": True,
+                "message": "Already solved",
+            }
+        raise
 
     audit(
         db,
@@ -657,7 +871,8 @@ def submit(
 
     return {
         "correct": True,
-        "points": challenge.points,
+        "points": awarded_points,
+        "hint_penalty": penalty,
         "message": "Flag captured",
     }
 
@@ -706,14 +921,87 @@ def leaderboard(
         .limit(max(3, min(100, int(competition.get("max_operators", 20)))))
     ).all()
 
+    result = []
+    for i, row in enumerate(rows):
+        entry = {"rank": i + 1, "username": row.username}
+        if competition.get("show_scores") is not False:
+            entry["score"] = int(row.score or 0)
+        if competition.get("show_solves") is not False:
+            entry["solves"] = int(row.solves or 0)
+        result.append(entry)
+    return result
+
+
+# --------------------------------------------------
+# PLAYER PROFILE AND PERSONAL ACTIVITY
+# --------------------------------------------------
+
+@app.get("/api/me/profile")
+def player_profile(
+    db: Session = Depends(get_db),
+    user: User = Depends(user_dep),
+):
+    solve_rows = db.execute(
+        select(
+            func.count(Solve.id),
+            func.coalesce(func.sum(Solve.points_awarded), 0),
+            func.max(Solve.solved_at),
+        ).where(Solve.user_id == user.id)
+    ).one()
+    total_challenges = db.scalar(
+        select(func.count(Challenge.id)).where(Challenge.published == True)
+    ) or 0
+    rank_query = (
+        select(
+            User.id.label("user_id"),
+            func.coalesce(func.sum(Solve.points_awarded), 0).label("score"),
+        )
+        .outerjoin(Solve, Solve.user_id == User.id)
+        .where(User.is_active == True, User.role == "player")
+        .group_by(User.id)
+        .subquery()
+    )
+    score = int(solve_rows[1] or 0)
+    rank = db.scalar(
+        select(func.count()).select_from(rank_query).where(rank_query.c.score > score)
+    ) or 0
+    return {
+        "id": user.id,
+        "username": user.username,
+        "role": user.role,
+        "email_verified": user.email_verified,
+        "joined_at": user.created_at.isoformat(),
+        "solves": int(solve_rows[0] or 0),
+        "score": score,
+        "rank": int(rank) + 1,
+        "published_challenges": int(total_challenges),
+        "last_solve_at": solve_rows[2].isoformat() if solve_rows[2] else None,
+    }
+
+
+@app.get("/api/me/activity")
+def player_activity(
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    user: User = Depends(user_dep),
+):
+    limit = max(1, min(50, limit))
+    rows = db.execute(
+        select(Solve, Challenge.title, Challenge.category)
+        .join(Challenge, Challenge.id == Solve.challenge_id)
+        .where(Solve.user_id == user.id)
+        .order_by(Solve.solved_at.desc())
+        .limit(limit)
+    ).all()
     return [
         {
-            "rank": i + 1,
-            "username": row.username,
-            "score": int(row.score or 0),
-            "solves": row.solves,
+            "type": "challenge.solved",
+            "challenge": title,
+            "category": category,
+            "points": solve.points_awarded,
+            "created_at": solve.solved_at.isoformat(),
         }
-        for i, row in enumerate(rows)
+        for solve, title, category in rows
     ]
 
 
@@ -741,6 +1029,50 @@ def overview(
         "solves": db.scalar(
             select(func.count(Solve.id))
         ),
+    }
+
+
+@app.get("/api/admin/analytics")
+def admin_analytics(
+    days: int = 30,
+    db: Session = Depends(get_db),
+    actor: User = Depends(role_dep(*ADMIN_ROLES)),
+):
+    days = max(7, min(90, days))
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    users = db.scalars(select(User).where(User.created_at >= since)).all()
+    solves = db.scalars(select(Solve).where(Solve.solved_at >= since)).all()
+    daily = {}
+    for offset in range(days):
+        day = (since + timedelta(days=offset)).date().isoformat()
+        daily[day] = {"date": day, "signups": 0, "solves": 0}
+    for user_row in users:
+        key = user_row.created_at.date().isoformat()
+        if key in daily:
+            daily[key]["signups"] += 1
+    for solve_row in solves:
+        key = solve_row.solved_at.date().isoformat()
+        if key in daily:
+            daily[key]["solves"] += 1
+    active_since = datetime.now(timezone.utc) - timedelta(days=7)
+    active_ids = {
+        row.user_id for row in db.scalars(
+            select(Solve).where(Solve.solved_at >= active_since)
+        ).all()
+    }
+    return {
+        "period_days": days,
+        "totals": {
+            "users": db.scalar(select(func.count(User.id))) or 0,
+            "verified_users": db.scalar(select(func.count(User.id)).where(User.email_verified == True)) or 0,
+            "active_players_7d": len(active_ids),
+            "challenges": db.scalar(select(func.count(Challenge.id))) or 0,
+            "published_challenges": db.scalar(select(func.count(Challenge.id)).where(Challenge.published == True)) or 0,
+            "solves": db.scalar(select(func.count(Solve.id))) or 0,
+            "solves_in_period": len(solves),
+            "new_users_in_period": len(users),
+        },
+        "daily": list(daily.values()),
     }
 
 
@@ -857,6 +1189,8 @@ def admin_challenges(
             "difficulty": c.difficulty,
             "points": c.points,
             "description": c.description,
+            "tags": (setting_json(db, f"challenge_meta_{c.id}", {}) or {}).get("tags", []),
+            "hints": (setting_json(db, f"challenge_meta_{c.id}", {}) or {}).get("hints", []),
             "published": c.published,
             "solve_count": db.scalar(
                 select(func.count(Solve.id)).where(
@@ -991,6 +1325,79 @@ def update_challenge(
     return {
         "message": "Challenge updated",
     }
+
+
+# --------------------------------------------------
+# CHALLENGE TAGS AND HINTS
+# --------------------------------------------------
+
+@app.put("/api/admin/challenges/{challenge_id}/metadata")
+def update_challenge_metadata(
+    challenge_id: int,
+    data: SettingIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: User = Depends(role_dep(*CONTENT_ROLES)),
+):
+    challenge = db.get(Challenge, challenge_id)
+    if not challenge:
+        raise HTTPException(404, "Challenge not found")
+    value = data.value
+    if not isinstance(value, dict) or set(value) - {"tags", "hints"}:
+        raise HTTPException(400, "Metadata must contain only tags and hints")
+    tags = value.get("tags", [])
+    hints = value.get("hints", [])
+    if not isinstance(tags, list) or len(tags) > 20 or any(not isinstance(tag, str) or not 1 <= len(tag.strip()) <= 32 for tag in tags):
+        raise HTTPException(400, "Tags must be up to 20 strings of 1-32 characters")
+    if not isinstance(hints, list) or len(hints) > 10:
+        raise HTTPException(400, "A challenge can have up to 10 hints")
+    clean_hints = []
+    for hint in hints:
+        if not isinstance(hint, dict) or not isinstance(hint.get("text"), str):
+            raise HTTPException(400, "Each hint needs text and an optional penalty")
+        text_value = hint["text"].strip()
+        try:
+            penalty_value = int(hint.get("penalty", 0))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Hint penalties must be whole numbers")
+        if not 3 <= len(text_value) <= 1000 or not 0 <= penalty_value <= 10000:
+            raise HTTPException(400, "Hint text must be 3-1000 characters and penalty 0-10000")
+        clean_hints.append({"text": text_value, "penalty": penalty_value})
+    key = f"challenge_meta_{challenge.id}"
+    item = db.get(Setting, key)
+    if not item:
+        item = Setting(key=key, value="{}")
+        db.add(item)
+    item.value = json.dumps({"tags": list(dict.fromkeys(tag.strip() for tag in tags)), "hints": clean_hints})
+    db.commit()
+    audit(db, actor, "challenge.metadata_updated", challenge.slug, request)
+    return {"message": "Challenge tags and hints saved"}
+
+
+@app.post("/api/challenges/{challenge_id}/hints/{hint_index}/unlock")
+def unlock_challenge_hint(
+    challenge_id: int,
+    hint_index: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(user_dep),
+):
+    challenge = db.get(Challenge, challenge_id)
+    if not challenge or not challenge.published:
+        raise HTTPException(404, "Challenge not found")
+    meta = setting_json(db, f"challenge_meta_{challenge.id}", {}) or {}
+    hints = meta.get("hints", [])
+    if hint_index < 0 or hint_index >= len(hints):
+        raise HTTPException(404, "Hint not found")
+    hint = hints[hint_index]
+    key = f"hint_{user.id}_{challenge.id}_{hint_index}"
+    unlocked = db.get(Setting, key)
+    if not unlocked:
+        unlocked = Setting(key=key, value=json.dumps({"penalty": int(hint.get("penalty", 0))}))
+        db.add(unlocked)
+        db.commit()
+        audit(db, user, "challenge.hint_unlocked", challenge.slug, request)
+    return {"hint": hint["text"], "penalty": int(hint.get("penalty", 0)), "unlocked": True}
 
 
 # --------------------------------------------------
@@ -1298,6 +1705,8 @@ def create_admin(
     db: Session = Depends(get_db),
     actor: User = Depends(role_dep(*SUPER_ROLES)),
 ):
+    if not smtp_ready():
+        raise HTTPException(503, "Administrator invitation email is not configured.")
     email = data.email.strip().lower()
     username = data.username.strip()
 
@@ -1320,7 +1729,7 @@ def create_admin(
         password_hash=hash_password(data.password),
         role="admin",
         is_active=True,
-        email_verified=True,
+        email_verified=False,
     )
 
     db.add(new_admin)
@@ -1336,6 +1745,11 @@ def create_admin(
             "Username or email already exists",
         )
 
+    try:
+        issue_verification(db, new_admin)
+    except Exception:
+        raise HTTPException(503, "Administrator account was created, but the invitation email failed. Resend after restoring SMTP.")
+
     audit(
         db,
         actor,
@@ -1345,7 +1759,7 @@ def create_admin(
     )
 
     return {
-        "message": "Restricted admin created",
+        "message": "Administrator created. The invited operator must verify their email before logging in.",
     }
 
 

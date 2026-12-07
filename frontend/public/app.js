@@ -2,9 +2,14 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 
-const API_BASE = location.hostname === "ctf-frontend-git-upgrade-psy-746bd4-ashwinjm2005-4318s-projects.vercel.app"
-  ? "https://backend-git-upgrade-psychomo-2775c0-ashwinjm2005-4318s-projects.vercel.app"
-  : "https://backend-pi-dun-74.vercel.app";
+const PREVIEW_API_BY_HOST = {
+  "ctf-frontend-git-upgrade-psy-746bd4-ashwinjm2005-4318s-projects.vercel.app":
+    "https://backend-git-upgrade-psychomo-2775c0-ashwinjm2005-4318s-projects.vercel.app",
+  "ctf-frontend-git-upgrade-psy-7a7aa7-ashwinjm2005-4318s-projects.vercel.app":
+    "https://backend-git-upgrade-psychomo-e58e6f-ashwinjm2005-4318s-projects.vercel.app"
+};
+const API_BASE = PREVIEW_API_BY_HOST[location.hostname] || "https://backend-pi-dun-74.vercel.app";
+window.PSYCHOMODS_API_BASE = API_BASE;
 
 let me = null;
 let authMode = "login";
@@ -88,6 +93,7 @@ function modal(mode) {
 
   $("#authSubmit").textContent =
     mode === "login" ? "LOGIN" : "CREATE ACCOUNT";
+  $("#verifyResend").classList.toggle("hidden", mode !== "login");
 }
 
 // AUTH MODAL BUTTONS
@@ -132,7 +138,7 @@ $("#authForm").onsubmit = async e => {
         })
       });
 
-      toast("Account created successfully. Please log in.");
+      toast("Account created. Check your email to verify your account.");
 
       e.target.reset();
       modal("login");
@@ -151,6 +157,18 @@ $("#authForm").onsubmit = async e => {
   } finally {
     $("#authSubmit").disabled = false;
   }
+};
+
+// RESEND EMAIL VERIFICATION
+$("#verifyResend").onclick = async () => {
+  const identity = $("#authForm [name=identity]").value.trim();
+  if (!identity) { $("#modalError").textContent = "Enter your email or username first."; return; }
+  $("#verifyResend").disabled = true;
+  try {
+    const result = await api("/auth/verification/resend", {method:"POST", body:JSON.stringify({identity})});
+    $("#modalError").textContent = result.message;
+  } catch (error) { $("#modalError").textContent = error.message; }
+  finally { $("#verifyResend").disabled = false; }
 };
 
 // LOGOUT
@@ -200,12 +218,24 @@ async function refresh() {
     );
   }
 
+  $("#operatorDashboard").classList.toggle("hidden", !me || me.role !== "player");
   await loadChallenges();
   await loadLeaderboard();
 
-  if (me && me.role !== "player") {
-    await loadAdmin();
-  }
+  if (me && me.role === "player") await loadPlayerDashboard();
+  if (me && me.role !== "player") await loadAdmin();
+}
+
+// PLAYER PROFILE AND ACTIVITY
+async function loadPlayerDashboard() {
+  try {
+    const result = await Promise.all([api("/me/profile"), api("/me/activity?limit=12")]);
+    const profile = result[0], activity = result[1];
+    $("#profileRank").textContent = "GLOBAL RANK #" + profile.rank;
+    const metrics = [["TOTAL SCORE", profile.score + " XP"], ["MISSIONS CAPTURED", profile.solves], ["GLOBAL RANK", "#" + profile.rank], ["MISSIONS AVAILABLE", profile.published_challenges]];
+    $("#profileStats").innerHTML = metrics.map(x => '<div class="stat"><strong>' + esc(x[1]) + '</strong><span>' + esc(x[0]) + '</span></div>').join("");
+    $("#profileActivity").innerHTML = activity.length ? activity.map(item => '<div class="activity-item"><div><b>' + esc(item.challenge) + '</b><small>' + esc(item.category) + ' · +' + Number(item.points) + ' XP</small></div><time>' + esc(new Date(item.created_at).toLocaleString()) + '</time></div>').join("") : '<div class="empty">No captures yet. Complete your first mission to start your operator record.</div>';
+  } catch (error) { $("#profileStats").innerHTML = '<div class="empty">' + esc(error.message) + '</div>'; }
 }
 
 // LOAD CHALLENGES
@@ -274,6 +304,8 @@ function renderChallenges() {
         <h3>${esc(c.title)}</h3>
 
         <p>${esc(c.description)}</p>
+        ${c.tags?.length ? `<div class="challenge-tags">${c.tags.map(tag => `<span>${esc(tag)}</span>`).join("")}</div>` : ""}
+        ${c.hints_available ? `<div class="hint-actions">${Array.from({length:c.hints_available},(_,i)=>`<button class="filter" onclick="unlockHint(${c.id},${i})">HINT ${i+1}</button>`).join("")}</div>` : ""}
 
         <div class="card-bottom">
           <span>
@@ -354,8 +386,17 @@ async function loadLeaderboard() {
   }
 }
 
+// UNLOCK A CHALLENGE HINT
+window.unlockHint = async (challengeId, hintIndex) => {
+  if (!confirm("Unlock this hint? The displayed XP penalty will be applied if you solve this challenge.")) return;
+  try {
+    const result = await api("/challenges/" + challengeId + "/hints/" + hintIndex + "/unlock", {method:"POST"});
+    toast("HINT: " + result.hint + " · -" + result.penalty + " XP");
+  } catch (error) { toast(error.message); }
+};
+
 // CATEGORY FILTERS
-$$(".filter[data-filter]").forEach(b => {
+$(".filter[data-filter]").forEach(b => {
   b.onclick = () => {
     $$(".filter[data-filter]").forEach(x =>
       x.classList.remove("active")
@@ -441,6 +482,16 @@ async function loadAdmin() {
       `;
     }
 
+    // ANALYTICS
+    else if (adminTab === "analytics") {
+      const data = await api("/admin/analytics?days=30");
+      const t = data.totals || {};
+      const maxValue = Math.max(1, ...data.daily.map(d => Math.max(d.signups, d.solves)));
+      const cards = [["TOTAL OPERATORS",t.users],["VERIFIED ACCOUNTS",t.verified_users],["ACTIVE PLAYERS · 7D",t.active_players_7d],["TOTAL SOLVES",t.solves],["NEW OPERATORS · 30D",t.new_users_in_period],["SOLVES · 30D",t.solves_in_period]];
+      const bars = data.daily.map(d => '<div class="activity-day" title="' + d.date + ': ' + d.signups + ' signups, ' + d.solves + ' solves"><div class="bar-pair"><i class="signup-bar" style="height:' + Math.max(2,d.signups/maxValue*100) + '%"></i><i class="solve-bar" style="height:' + Math.max(2,d.solves/maxValue*100) + '%"></i></div><small>' + esc(d.date.slice(5)) + '</small></div>').join("");
+      box.innerHTML = '<div class="stats">' + cards.map(x => '<div class="stat"><strong>' + Number(x[1] || 0).toLocaleString() + '</strong><span>' + x[0] + '</span></div>').join("") + '</div><div class="panel"><div class="admin-panel-head"><div><h3>Platform activity · 30 days</h3><p class="muted">Daily account registrations and successful challenge captures.</p></div><span class="muted">LIVE DATABASE AGGREGATES</span></div><div class="analytics-legend"><span><i class="signup-key"></i> SIGNUPS</span><span><i class="solve-key"></i> SOLVES</span></div><div class="activity-chart">' + bars + '</div></div><div class="panel"><h3>Platform inventory</h3><p class="muted">' + Number(t.published_challenges || 0) + ' published missions out of ' + Number(t.challenges || 0) + ' total challenge records. Activity counts are based on actual account and solve timestamps.</p></div>';
+    }
+
     // CHALLENGES
     else if (adminTab === "challenges") {
       const rows = await api("/admin/challenges");
@@ -494,6 +545,8 @@ async function loadAdmin() {
               <input name="flag" ${editing ? "" : "required"} minlength="4" placeholder="${editing ? "Unchanged if blank" : "FLAG{...}"}">
             </label>
             <label class="span2">DESCRIPTION<textarea name="description" minlength="5" maxlength="10000" required>${esc(challenge?.description || "")}</textarea></label>
+            <label class="span2">TAGS <small class="muted">Comma-separated, up to 20</small><input name="tags" value="${esc((challenge?.tags || []).join(", "))}" placeholder="web, beginner, linux"></label>
+            <label class="span2">HINTS <small class="muted">One per line: hint text | XP penalty</small><textarea name="hints" placeholder="Look at the response headers | 10">${esc((challenge?.hints || []).map(h => h.text + " | " + h.penalty).join("\n"))}</textarea></label>
             <label><input type="checkbox" name="published" ${challenge?.published ? "checked" : ""}> PUBLISH</label>
             <div class="form-actions span2">
               <button class="btn primary">${editing ? "SAVE CHANGES" : "CREATE CHALLENGE"}</button>
@@ -512,9 +565,22 @@ async function loadAdmin() {
             published: f.has("published")
           };
           try {
-            await api(editing ? `/admin/challenges/${challenge.id}` : "/admin/challenges", {
+            const saved = await api(editing ? `/admin/challenges/${challenge.id}` : "/admin/challenges", {
               method: editing ? "PUT" : "POST",
               body: JSON.stringify(payload)
+            });
+            const challengeId = editing ? challenge.id : saved.id;
+            const tags = String(f.get("tags") || "").split(",").map(x => x.trim()).filter(Boolean);
+            const hints = String(f.get("hints") || "").split("\n").map(line => {
+              const parts = line.split("|");
+              const text = parts.slice(0, -1).join("|").trim();
+              const penaltyText = parts.length > 1 ? parts[parts.length - 1].trim() : "0";
+              if (!text) return null;
+              return {text, penalty: Number(penaltyText || 0)};
+            }).filter(Boolean);
+            await api(`/admin/challenges/${challengeId}/metadata`, {
+              method: "PUT",
+              body: JSON.stringify({value:{tags,hints}})
             });
             toast(editing ? "Challenge updated" : "Challenge created");
             await loadChallenges();
@@ -1049,10 +1115,17 @@ async function applyConfig() {
     document.documentElement.dataset.density = c.interface?.density || "comfortable";
     document.documentElement.dataset.environment = c.world?.environment || "neon-frontier";
     worldCameraSpeed = Number(c.world?.camera_speed || 1);
+    document.documentElement.style.setProperty("--world-camera-speed", String(worldCameraSpeed));
     document.body.classList.toggle("ui-particles-off", c.interface?.particles === false);
     const motion = Number(c.interface?.motion_intensity ?? 75);
-    document.body.classList.toggle("motion-off", motion === 0);
+    document.body.classList.toggle("motion-off", motion === 0 || worldReducedMotion);
     document.body.classList.toggle("world-particles-off", c.world?.particles === false);
+    if (motion === 0 || worldReducedMotion) {
+      draw();
+    } else if (!worldFrameActive) {
+      worldFrameActive = true;
+      requestAnimationFrame(draw);
+    }
     if (c.interface?.boot_intro === false) {
       const boot = $("#bootScreen");
       if (boot) boot.remove();
@@ -1075,7 +1148,10 @@ const ctx = canvas.getContext("2d");
 
 let W, H;
 let worldCameraSpeed = 1;
+let worldPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+const worldReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let pts = [];
+let worldFrameActive = false;
 
 let pointer = {
   x: -999,
@@ -1083,15 +1159,16 @@ let pointer = {
 };
 
 function resize() {
-  W = canvas.width = innerWidth * devicePixelRatio;
-  H = canvas.height = innerHeight * devicePixelRatio;
+  worldPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  W = canvas.width = innerWidth * worldPixelRatio;
+  H = canvas.height = innerHeight * worldPixelRatio;
 
   canvas.style.width = innerWidth + "px";
   canvas.style.height = innerHeight + "px";
 
   pts = Array.from(
     {
-      length: Math.min(85, Math.floor(innerWidth / 15))
+      length: Math.min(innerWidth < 600 ? 42 : 72, Math.floor(innerWidth / 17))
     },
     () => ({
       x: Math.random() * W,
@@ -1107,21 +1184,22 @@ function draw() {
   ctx.clearRect(0, 0, W, H);
 
   for (const p of pts) {
-    p.x += p.vx * devicePixelRatio * worldCameraSpeed;
-    p.y += p.vy * devicePixelRatio * worldCameraSpeed;
+    const movement = document.body.classList.contains("motion-off") ? 0 : 1;
+    p.x += p.vx * worldPixelRatio * worldCameraSpeed * movement;
+    p.y += p.vy * worldPixelRatio * worldCameraSpeed * movement;
 
     if (p.x < 0 || p.x > W) p.vx *= -1;
     if (p.y < 0 || p.y > H) p.vy *= -1;
 
     const dx =
-      p.x - pointer.x * devicePixelRatio;
+      p.x - pointer.x * worldPixelRatio;
 
     const dy =
-      p.y - pointer.y * devicePixelRatio;
+      p.y - pointer.y * worldPixelRatio;
 
     const d = Math.hypot(dx, dy);
 
-    if (d < 110 * devicePixelRatio && d > 0) {
+    if (d < 110 * worldPixelRatio && d > 0) {
       p.x += dx / d * 0.18;
       p.y += dy / d * 0.18;
     }
@@ -1131,7 +1209,7 @@ function draw() {
     ctx.arc(
       p.x,
       p.y,
-      p.r * devicePixelRatio,
+      p.r * worldPixelRatio,
       0,
       Math.PI * 2
     );
@@ -1150,11 +1228,11 @@ function draw() {
         a.y - b.y
       );
 
-      if (d < 115 * devicePixelRatio) {
+      if (d < 115 * worldPixelRatio) {
         ctx.strokeStyle =
-          `rgba(183,255,0,${(1 - d / (115 * devicePixelRatio)) * 0.13})`;
+          `rgba(183,255,0,${(1 - d / (115 * worldPixelRatio)) * 0.13})`;
 
-        ctx.lineWidth = devicePixelRatio;
+        ctx.lineWidth = worldPixelRatio;
 
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
@@ -1164,10 +1242,18 @@ function draw() {
     }
   }
 
-  requestAnimationFrame(draw);
+  if (!worldReducedMotion && !document.body.classList.contains("motion-off")) {
+    worldFrameActive = true;
+    requestAnimationFrame(draw);
+  } else {
+    worldFrameActive = false;
+  }
 }
 
-addEventListener("resize", resize);
+addEventListener("resize", () => {
+  resize();
+  if (worldReducedMotion || document.body.classList.contains("motion-off")) draw();
+});
 
 addEventListener("pointermove", e => {
   pointer = {
