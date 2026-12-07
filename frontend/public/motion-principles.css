@@ -1,0 +1,62 @@
+/* PSYCHOMODS CTF — applied motion principles
+   Motion is feedback, not decoration. All effects are short, interruptible and optional. */
+:root{
+  --pm-ease:cubic-bezier(.2,.8,.2,1);
+  --pm-ease-out:cubic-bezier(.16,1,.3,1);
+  --pm-ease-inout:cubic-bezier(.76,0,.24,1);
+  --pm-fast:140ms;--pm-medium:260ms;--pm-slow:520ms;
+}
+@media (prefers-reduced-motion:no-preference){
+  /* Origin awareness + slow in/slow out: overlays grow from the control that opened them. */
+  .modal:not(.hidden) .modal-card{
+    transform-origin:var(--pm-origin-x,50%) var(--pm-origin-y,50%);
+    animation:pmModalArrive 360ms var(--pm-ease-out) both;
+  }
+  @keyframes pmModalArrive{0%{opacity:0;transform:translate(var(--pm-origin-dx,0px),var(--pm-origin-dy,12px)) scale(.94);filter:blur(5px)}70%{opacity:1;transform:translate(0,-2px) scale(1.008);filter:blur(0)}100%{opacity:1;transform:none;filter:none}}
+  /* Staggering: short cascades make grouped content scannable, not sluggish. */
+  .challenge-grid.pm-stagger .challenge-card,
+  .leaderboard.pm-stagger .rank-row,
+  .stats.pm-stagger .stat{animation:pmStaggerIn 420ms var(--pm-ease-out) both;animation-delay:var(--pm-stagger,0ms)}
+  @keyframes pmStaggerIn{from{opacity:0;transform:translateY(14px) scale(.985);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+  /* Anticipation, squash/stretch and follow-through are tiny action acknowledgements. */
+  .btn:active,.filter:active,.world-nodes button:active{animation:pmPress 220ms var(--pm-ease) both}
+  @keyframes pmPress{0%{transform:scale(1)}35%{transform:scale(1.045,.94)}68%{transform:scale(.985,1.025)}100%{transform:scale(1)}}
+  .btn.primary:hover{box-shadow:0 0 0 1px #b7ff0040,0 8px 28px #b7ff0024,0 0 34px #b7ff0016}
+  .btn.primary:focus-visible,.filter:focus-visible,.world-nodes button:focus-visible,.command-dock a:focus-visible{outline:2px solid var(--lime);outline-offset:4px}
+  /* Fitts's law: enlarge hit areas, especially for frequently used actions. */
+  .top-actions .btn,.command-dock a,.filters .filter,.admin-tabs .filter{min-height:42px}
+  .hero-actions .btn,.modal .btn,.form-actions .btn{min-height:48px}
+  .topbar nav a{padding:14px 5px}
+  /* Hick's law + Von Restorff: one obvious primary action; selected/important states stand apart. */
+  .hero-actions .btn.primary,.modal .btn.primary,.form-actions .btn.primary{position:relative;isolation:isolate}
+  .filters .filter.active,.admin-tabs .filter.active,[aria-pressed="true"]{border-color:#b7ff00a0;background:#b7ff0018;color:var(--lime);box-shadow:inset 0 0 18px #b7ff000c,0 0 18px #b7ff0010}
+  /* Arc-like movement: orbiting details and menu arrivals follow curved easing. */
+  .command-dock a{transition:color 220ms var(--pm-ease-out),background 260ms var(--pm-ease-out),transform 360ms var(--pm-ease-out)}
+  .command-dock a:hover{transform:translateY(-3px) rotate(-.6deg)}
+  .world-nodes button{transition:transform 380ms var(--pm-ease-out),border-color 240ms,box-shadow 300ms,background 240ms}
+  /* Secondary action + soft follow-through, without competing with content. */
+  .challenge-card:after{transition:opacity 280ms,transform 520ms var(--pm-ease-out)}
+  .challenge-card:hover:after{opacity:1;transform:scaleX(1.04)}
+  .world-panel .world-live-dot{animation:pmPulse 2.8s ease-in-out infinite}
+  @keyframes pmPulse{0%,100%{box-shadow:0 0 0 0 #b7ff0040}50%{box-shadow:0 0 0 7px #b7ff0000}}
+  /* Timing and interruptibility: state changes transition; no long blocking sequences. */
+  .modal,.modal-card,.toast,.challenge-grid,.leaderboard{transition:opacity 180ms var(--pm-ease-out),transform 220ms var(--pm-ease-out)}
+  .challenge-card,.rank-row,.stat,.panel,.world-nodes button{will-change:auto}
+  /* Keep physical structure legible: consistent perspective, restrained tilt, no text warping. */
+  .challenge-card{transform-style:preserve-3d;backface-visibility:hidden}
+  .challenge-card.pm-tilt{transition:transform 180ms ease-out,border-color 240ms,box-shadow 280ms}
+  .challenge-card.pm-tilt:hover{transform:perspective(900px) rotateX(var(--pm-tilt-x,0deg)) rotateY(var(--pm-tilt-y,0deg)) translateY(-5px)}
+  /* Peak-end rule: boot exit and completion feedback resolve cleanly and hold briefly. */
+  .boot-screen.is-exiting{animation:pmBootExit 640ms var(--pm-ease-inout) both}
+  @keyframes pmBootExit{0%{opacity:1;transform:scale(1);filter:blur(0)}55%{opacity:1;transform:scale(1.025);filter:blur(1px)}100%{opacity:0;transform:scale(1.06);filter:blur(9px);visibility:hidden}}
+}
+@media(max-width:700px){
+  .top-actions .btn,.command-dock a,.filters .filter,.admin-tabs .filter{min-height:44px}
+  .hero-actions .btn{min-height:50px}
+}
+@media(prefers-reduced-motion:reduce){
+  .challenge-grid.pm-stagger .challenge-card,.leaderboard.pm-stagger .rank-row,.stats.pm-stagger .stat{animation:none!important}
+  .boot-screen.is-exiting{animation:none!important}
+  .world-panel .world-live-dot{animation:none!important}
+}
+body.motion-off .pm-stagger .challenge-card,body.motion-off .pm-stagger .rank-row,body.motion-off .pm-stagger .stat{animation:none!important}
