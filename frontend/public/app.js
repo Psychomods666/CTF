@@ -203,6 +203,8 @@ async function refresh() {
   $("#loginOpen").classList.toggle("hidden", !!me);
   $("#registerOpen").classList.toggle("hidden", !!me);
   $("#logout").classList.toggle("hidden", !me);
+  $("#accountOpen").classList.toggle("hidden", !me);
+  $("#accountSettings").classList.add("hidden");
 
   $("#admin").classList.toggle(
     "hidden",
@@ -222,9 +224,28 @@ async function refresh() {
   await loadChallenges();
   await loadLeaderboard();
 
+  if (me) await loadAccountSettings();
   if (me && me.role === "player") await loadPlayerDashboard();
   if (me && me.role !== "player") await loadAdmin();
 }
+
+
+async function loadAccountSettings() {
+  try {
+    const profile = await api("/me/profile");
+    const form = $("#profileSettingsForm");
+    if (form) { form.elements.username.value = profile.username || ""; form.elements.email.value = profile.email || ""; }
+  } catch (error) { console.warn("Account settings could not be loaded:", error); }
+}
+
+$("#accountOpen").onclick = () => {
+  const section = $("#accountSettings");
+  section.classList.toggle("hidden");
+  if (!section.classList.contains("hidden")) {
+    loadAccountSettings();
+    section.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
+  }
+};
 
 // PLAYER PROFILE AND ACTIVITY
 async function loadPlayerDashboard() {
