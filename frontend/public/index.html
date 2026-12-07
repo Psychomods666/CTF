@@ -1,11 +1,41 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#050505"><meta name="description" content="PSYCHOMODS CTF — Enter the digital frontier.">
-<title>PSYCHOMODS CTF</title><link rel="stylesheet" href="/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050505">
+<meta name="description" content="PSYCHOMODS CTF — Enter the digital frontier.">
+<title>PSYCHOMODS CTF</title>
+<link rel="preload" as="image" href="/logo.png">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/cinematic.css">
 </head>
-<body>
+<body class="is-booting">
+<!-- Cinematic intro. Place your real logo at frontend/public/logo.png -->
+<div id="bootScreen" class="boot-screen" role="status" aria-live="polite" aria-label="Loading PSYCHOMODS CTF">
+  <div class="boot-grid" aria-hidden="true"></div>
+  <div class="boot-scanline" aria-hidden="true"></div>
+  <div class="boot-orbit boot-orbit-a" aria-hidden="true"></div>
+  <div class="boot-orbit boot-orbit-b" aria-hidden="true"></div>
+  <div class="boot-center">
+    <div class="boot-emblem-wrap">
+      <div class="boot-emblem-glow"></div>
+      <img id="bootLogo" class="boot-logo" src="/logo.png" alt="PSYCHOMODS logo">
+      <div id="bootFallback" class="boot-fallback" aria-hidden="true">P<span>M</span></div>
+    </div>
+    <div class="boot-brand">PSYCHOMODS<span class="boot-dot">.</span></div>
+    <div class="boot-subtitle">CYBERSPACE ACCESS PROTOCOL</div>
+    <div class="boot-status"><span class="boot-status-dot"></span><span id="bootStatus">ESTABLISHING SECURE CONNECTION</span></div>
+    <div class="boot-progress"><span id="bootProgress"></span></div>
+    <div class="boot-progress-meta"><span>INITIALIZING ARENA</span><span id="bootPercent">00%</span></div>
+  </div>
+  <div class="boot-corner boot-corner-tl">PM / CTF<br>BUILD 2026.12</div>
+  <div class="boot-corner boot-corner-tr">SECURE SESSION<br>WAITING</div>
+  <div class="boot-corner boot-corner-bl">ENTER · EXPLORE · EXPLOIT</div>
+  <div class="boot-corner boot-corner-br">SYSTEM ONLINE <span class="boot-live-dot"></span></div>
+  <div class="boot-bottom-line"><span>PSYCHOMODS CTF</span><span>THE DIGITAL FRONTIER</span><span>AUTHENTICATING EXPERIENCE</span></div>
+</div>
+
 <canvas id="world" aria-hidden="true"></canvas>
 <div class="noise"></div>
 <header class="topbar">
@@ -13,7 +43,7 @@
   <nav><a href="#missions">Missions</a><a href="#rankings">Rankings</a><a href="#about">About</a></nav>
   <div class="top-actions"><span id="whoami" class="muted"></span><button id="loginOpen" class="btn ghost">LOGIN</button><button id="registerOpen" class="btn primary">JOIN ARENA</button><button id="logout" class="btn ghost hidden">LOGOUT</button></div>
 </header>
-<main>
+<main id="siteMain">
 <section class="hero">
   <div class="eyebrow"><span class="pulse"></span> CYBERSPACE IS ONLINE <span class="line"></span> CTF PLATFORM</div>
   <h1>ENTER THE<br><span class="outline">DIGITAL</span> FRONTIER<span class="lime">.</span></h1>
@@ -53,4 +83,6 @@
 <div id="modal" class="modal hidden"><div class="modal-card"><button class="modal-close" id="modalClose">×</button><div class="eyebrow" id="modalEyebrow">AUTHENTICATION</div><h2 id="modalTitle">ACCESS THE ARENA</h2><form id="authForm"><label id="usernameWrap" class="hidden">USERNAME<input name="username" autocomplete="username" minlength="3" maxlength="32"></label><label id="emailWrap" class="hidden">EMAIL<input name="email" type="email" autocomplete="email"></label><label>EMAIL OR USERNAME<input name="identity" autocomplete="username"></label><label>PASSWORD<input name="password" type="password" autocomplete="current-password" minlength="12" required></label><button class="btn primary full" id="authSubmit">CONTINUE</button><p id="authSwitch" class="muted small"></p></form><div id="modalError" class="error"></div></div></div>
 <div id="toast" class="toast"></div>
 <script src="/app.js" defer></script>
-</body></html>
+<script src="/boot.js" defer></script>
+</body>
+</html>
