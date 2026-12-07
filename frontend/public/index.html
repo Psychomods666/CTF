@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/cinematic.css">
+<link rel="stylesheet" href="/admin.css">
 </head>
 <body class="is-booting">
 <!-- Cinematic boot sequence. Keep this outside the app so app.js DOM hooks remain unchanged. -->
@@ -67,12 +68,12 @@
   <div id="challengeGrid" class="challenge-grid"><div class="empty">Log in to load available missions.</div></div>
 </section>
 <section id="rankings" class="section rankings">
-  <div class="section-head"><div><div class="eyebrow">GLOBAL COMPETITION / 002</div><h2>TOP <span class="lime">OPERATORS</span></h2></div><span class="muted">LIVE SCOREBOARD</span></div>
+  <div class="section-head"><div><div class="eyebrow" id="competitionEyebrow">GLOBAL COMPETITION / SEASON 01</div><h2><span id="competitionHeading">TOP OPERATORS</span></h2><p id="competitionSubheading" class="muted">The operators leading the arena.</p></div><span class="muted" id="competitionStatus">LIVE</span></div>
   <div id="leaderboard" class="leaderboard"><div class="empty">No ranking data yet.</div></div>
 </section>
 <section id="admin" class="section admin-section hidden">
   <div class="section-head"><div><div class="eyebrow">RESTRICTED ACCESS / 009</div><h2>ADMIN <span class="lime">CONTROL</span></h2></div><span class="muted" id="adminRole"></span></div>
-  <div class="admin-tabs"><button class="filter active" data-admin="overview">OVERVIEW</button><button class="filter" data-admin="challenges">CHALLENGES</button><button class="filter" data-admin="users">USERS</button><button class="filter" data-admin="settings">APPEARANCE</button><button class="filter" data-admin="audit">AUDIT LOG</button><button class="filter super-only hidden" data-admin="admins">ADMINS</button></div>
+  <div class="admin-tabs"><button class="filter active" data-admin="overview">OVERVIEW</button><button class="filter" data-admin="challenges">CHALLENGES</button><button class="filter" data-admin="users">USERS</button><button class="filter" data-admin="settings">GLOBAL SETTINGS</button><button class="filter" data-admin="audit">AUDIT LOG</button><button class="filter super-only hidden" data-admin="admins">ADMINS</button></div>
   <div id="adminContent" class="admin-content"></div>
 </section>
 <section id="about" class="footer-cta"><div class="eyebrow">YOUR NEXT MOVE STARTS HERE</div><h2>THINK LIKE AN<br><span class="lime">ATTACKER.</span></h2><p>Train ethically. Compete fairly. Build real skills.</p><button class="btn primary large" id="footerJoin">JOIN THE ARENA ↗</button></section>

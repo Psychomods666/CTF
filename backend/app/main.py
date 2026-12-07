@@ -186,6 +186,7 @@ def bootstrap():
                 "primary": "#B7FF00",
                 "accent": "#5B18FF",
                 "background": "#050505",
+                "show_logo": True,
             },
             "world": {
                 "enabled": True,
@@ -196,6 +197,27 @@ def bootstrap():
             "site": {
                 "registration_open": True,
                 "maintenance_mode": False,
+            },
+            "competition": {
+                "title": "GLOBAL COMPETITION",
+                "season": "SEASON 01",
+                "subtitle": "TOP OPERATORS",
+                "description": "The operators leading the arena.",
+                "status": "live",
+                "starts_at": "",
+                "ends_at": "",
+                "max_operators": 20,
+                "leaderboard_visible": True,
+                "show_scores": True,
+                "show_solves": True,
+                "highlight_top_three": True,
+            },
+            "interface": {
+                "motion_intensity": 75,
+                "glow_intensity": 45,
+                "density": "comfortable",
+                "boot_intro": True,
+                "particles": True,
             },
         }
 
@@ -290,6 +312,32 @@ def setting_json(db, key, fallback=None):
 
     except Exception:
         return fallback
+
+
+def competition_state(db):
+    config = setting_json(db, "competition", {})
+    status = config.get("status", "live")
+    start = end = None
+    try:
+        if config.get("starts_at"):
+            start = datetime.fromisoformat(str(config["starts_at"]).replace("Z", "+00:00"))
+            if start.tzinfo is None:
+                start = start.replace(tzinfo=timezone.utc)
+        if config.get("ends_at"):
+            end = datetime.fromisoformat(str(config["ends_at"]).replace("Z", "+00:00"))
+            if end.tzinfo is None:
+                end = end.replace(tzinfo=timezone.utc)
+    except ValueError:
+        start = end = None
+    now = datetime.now(timezone.utc)
+    if status in ("live", "upcoming"):
+        if start and now < start:
+            status = "upcoming"
+        elif end and now > end:
+            status = "completed"
+        else:
+            status = "live"
+    return config, status, start, end
 
 
 # --------------------------------------------------
@@ -481,10 +529,14 @@ def me(
 def public_config(
     db: Session = Depends(get_db),
 ):
-    return {
+    result = {
         key: setting_json(db, key, {})
-        for key in ("brand", "world", "site")
+        for key in ("brand", "world", "site", "competition", "interface")
     }
+    competition, status, _, _ = competition_state(db)
+    competition["status"] = status
+    result["competition"] = competition
+    return result
 
 
 # --------------------------------------------------
@@ -538,6 +590,10 @@ def submit(
     db: Session = Depends(get_db),
     user: User = Depends(user_dep),
 ):
+    competition, competition_status, _, _ = competition_state(db)
+    if competition_status != "live":
+        raise HTTPException(403, f"Competition is {competition_status}; flag submissions are paused.")
+
     challenge = db.get(Challenge, challenge_id)
 
     if not challenge or not challenge.published:
@@ -614,6 +670,16 @@ def submit(
 def leaderboard(
     db: Session = Depends(get_db),
 ):
+    competition, status, starts_at, ends_at = competition_state(db)
+    if competition.get("leaderboard_visible") is False:
+        return []
+
+    solve_join = Solve.user_id == User.id
+    if starts_at:
+        solve_join = solve_join & (Solve.solved_at >= starts_at)
+    if ends_at:
+        solve_join = solve_join & (Solve.solved_at <= ends_at)
+
     rows = db.execute(
         select(
             User.username,
@@ -625,7 +691,7 @@ def leaderboard(
         )
         .outerjoin(
             Solve,
-            Solve.user_id == User.id,
+            solve_join,
         )
         .where(
             User.is_active == True,
@@ -633,8 +699,11 @@ def leaderboard(
         )
         .group_by(User.id)
         .order_by(
-            func.sum(Solve.points_awarded).desc()
+            func.coalesce(func.sum(Solve.points_awarded), 0).desc(),
+            func.count(Solve.id).desc(),
+            User.username.asc(),
         )
+        .limit(max(3, min(100, int(competition.get("max_operators", 20)))))
     ).all()
 
     return [
@@ -738,6 +807,36 @@ def update_user(
     return {
         "message": "User updated",
     }
+
+
+@app.delete("/api/admin/users/{user_id}")
+def delete_user(
+    user_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: User = Depends(role_dep(*SUPER_ROLES)),
+):
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(404, "User not found")
+    if target.id == actor.id:
+        raise HTTPException(403, "You cannot delete the account currently in use")
+    if target.role == "super_admin":
+        raise HTTPException(403, "The Super Admin account is protected")
+
+    username = target.username
+    # Preserve the audit trail while detaching historical events from the deleted account.
+    db.query(AuditLog).filter(AuditLog.actor_id == target.id).update(
+        {AuditLog.actor_id: None},
+        synchronize_session=False,
+    )
+    db.query(Solve).filter(Solve.user_id == target.id).delete(
+        synchronize_session=False,
+    )
+    db.delete(target)
+    db.flush()
+    audit(db, actor, "user.deleted", username, request)
+    return {"message": "User permanently deleted; solve records removed and audit history retained."}
 
 
 # --------------------------------------------------
@@ -950,7 +1049,7 @@ def get_settings(
 ):
     return {
         key: setting_json(db, key, {})
-        for key in ("brand", "world", "site")
+        for key in ("brand", "world", "site", "competition", "interface")
     }
 
 
@@ -964,7 +1063,7 @@ def put_setting(
         role_dep("super_admin", "admin")
     ),
 ):
-    if key not in ("brand", "world", "site"):
+    if key not in ("brand", "world", "site", "competition", "interface"):
         raise HTTPException(
             400,
             "Unsupported setting group",
@@ -985,6 +1084,7 @@ def put_setting(
             "primary",
             "accent",
             "background",
+            "show_logo",
         },
         "world": {
             "enabled",
@@ -995,6 +1095,15 @@ def put_setting(
         "site": {
             "registration_open",
             "maintenance_mode",
+        },
+        "competition": {
+            "title", "season", "subtitle", "description", "status",
+            "starts_at", "ends_at", "max_operators", "leaderboard_visible",
+            "show_scores", "show_solves", "highlight_top_three",
+        },
+        "interface": {
+            "motion_intensity", "glow_intensity", "density",
+            "boot_intro", "particles",
         },
     }[key]
 
@@ -1027,6 +1136,54 @@ def put_setting(
                 400,
                 "Brand name must be 2-50 characters",
             )
+
+    if key == "world" and "camera_speed" in value:
+        try:
+            speed = float(value["camera_speed"])
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Camera speed must be a number")
+        if not 0.2 <= speed <= 3:
+            raise HTTPException(400, "Camera speed must be between 0.2 and 3")
+
+    if key == "competition":
+        if value.get("status", "live") not in ("upcoming", "live", "paused", "completed"):
+            raise HTTPException(400, "Invalid competition status")
+        if "max_operators" in value:
+            try:
+                max_operators = int(value["max_operators"])
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Top Operators must be a whole number")
+            if not 3 <= max_operators <= 100:
+                raise HTTPException(400, "Top Operators must be between 3 and 100")
+        for field in ("title", "season", "subtitle"):
+            if field in value and not 2 <= len(str(value[field]).strip()) <= 80:
+                raise HTTPException(400, f"{field} must be 2-80 characters")
+        if "description" in value and len(str(value["description"])) > 500:
+            raise HTTPException(400, "Competition description must be 500 characters or fewer")
+        try:
+            start_value = datetime.fromisoformat(str(value["starts_at"]).replace("Z", "+00:00")) if value.get("starts_at") else None
+            end_value = datetime.fromisoformat(str(value["ends_at"]).replace("Z", "+00:00")) if value.get("ends_at") else None
+        except ValueError:
+            raise HTTPException(400, "Competition dates must be valid ISO-8601 values")
+        if start_value and end_value:
+            if start_value.tzinfo is None:
+                start_value = start_value.replace(tzinfo=timezone.utc)
+            if end_value.tzinfo is None:
+                end_value = end_value.replace(tzinfo=timezone.utc)
+            if end_value <= start_value:
+                raise HTTPException(400, "Competition end must be after its start")
+
+    if key == "interface":
+        for field, label in (("motion_intensity", "Motion"), ("glow_intensity", "Glow")):
+            if field in value:
+                try:
+                    amount = int(value[field])
+                except (TypeError, ValueError):
+                    raise HTTPException(400, f"{label} intensity must be a whole number")
+                if not 0 <= amount <= 100:
+                    raise HTTPException(400, f"{label} intensity must be 0-100")
+        if value.get("density", "comfortable") not in ("comfortable", "compact"):
+            raise HTTPException(400, "Invalid interface density")
 
     item = db.get(Setting, key)
 

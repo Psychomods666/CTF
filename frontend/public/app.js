@@ -2,13 +2,16 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 
-const API_BASE = "https://backend-pi-dun-74.vercel.app";
+const API_BASE = location.hostname === "ctf-frontend-git-upgrade-psy-746bd4-ashwinjm2005-4318s-projects.vercel.app"
+  ? "https://backend-git-upgrade-psychomo-2775c0-ashwinjm2005-4318s-projects.vercel.app"
+  : "https://backend-pi-dun-74.vercel.app";
 
 let me = null;
 let authMode = "login";
 let challenges = [];
 let filter = "All";
 let adminTab = "overview";
+let publicConfig = null;
 
 // API CONNECTION
 const api = async (path, opts = {}) => {
@@ -238,6 +241,13 @@ function esc(s) {
   }[c]));
 }
 
+function localDateTime(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
 // RENDER CHALLENGES
 function renderChallenges() {
   const list = challenges.filter(c =>
@@ -317,31 +327,30 @@ window.submitFlag = async id => {
 async function loadLeaderboard() {
   try {
     const rows = await api("/leaderboard");
-
+    const comp = publicConfig?.competition || {};
+    const showScore = comp.show_scores !== false;
+    const showSolves = comp.show_solves !== false;
+    const columns = showScore && showSolves ? "70px minmax(0,1fr) 100px 90px" : (showScore || showSolves ? "70px minmax(0,1fr) 100px" : "70px minmax(0,1fr)");
+    $("#leaderboard").style.setProperty("--leaderboard-columns", columns);
     $("#leaderboard").innerHTML = rows.length
       ? `
         <div class="rank-row">
-          <b>RANK</b>
-          <b>OPERATOR</b>
-          <b>SCORE</b>
-          <b>SOLVES</b>
+          <b>RANK</b><b>OPERATOR</b>
+          ${showScore ? "<b>SCORE</b>" : ""}
+          ${showSolves ? "<b>SOLVES</b>" : ""}
         </div>
-        ${
-          rows.slice(0, 20).map(x => `
-            <div class="rank-row">
-              <span>#${x.rank}</span>
-              <b>${esc(x.username)}</b>
-              <span>${x.score}</span>
-              <span>${x.solves}</span>
-            </div>
-          `).join("")
-        }
+        ${rows.map(x => `
+          <div class="rank-row ${comp.highlight_top_three !== false && x.rank <= 3 ? "top-three" : ""}">
+            <span>${comp.highlight_top_three !== false && x.rank <= 3 ? ["①","②","③"][x.rank-1] : "#"+x.rank}</span>
+            <b>${esc(x.username)}</b>
+            ${showScore ? `<span>${x.score}</span>` : ""}
+            ${showSolves ? `<span>${x.solves}</span>` : ""}
+          </div>
+        `).join("")}
       `
       : '<div class="empty">No scores yet. Be the first operator.</div>';
-
   } catch {
-    $("#leaderboard").innerHTML =
-      '<div class="empty">Leaderboard unavailable.</div>';
+    $("#leaderboard").innerHTML = '<div class="empty">Leaderboard unavailable.</div>';
   }
 }
 
@@ -551,17 +560,18 @@ async function loadAdmin() {
       const canManage = me.role === "super_admin";
       const roles = ["player","admin","ctf_manager","challenge_author","moderator","support"];
 
+      const activeCount = rows.filter(u => u.active).length;
       box.innerHTML = `
+        <div class="admin-summary"><div><span>REGISTERED OPERATORS</span><strong>${rows.length}</strong></div><div><span>ACTIVE ACCOUNTS</span><strong>${activeCount}</strong></div><div><span>SUSPENDED</span><strong>${rows.length-activeCount}</strong></div></div>
         <div class="panel">
-          <h3>Registered operators</h3>
-          <p class="muted">Role changes and account suspension are restricted to the Super Admin.</p>
+          <div class="admin-panel-head"><div><h3>Operator directory</h3><p class="muted">Role changes, access control and account lifecycle.</p></div><label class="admin-search">SEARCH OPERATORS<input id="userSearch" type="search" placeholder="Username, email or ID…"></label></div>
           <div class="table-scroll">
             <table class="data-table">
               <thead><tr><th>OPERATOR</th><th>EMAIL</th><th>ROLE</th><th>VERIFICATION</th><th>STATUS</th>${canManage ? "<th>ACTION</th>" : ""}</tr></thead>
               <tbody>
                 ${rows.map(u => `
-                  <tr>
-                    <td><b>${esc(u.username)}</b><small class="muted block">#${u.id}</small></td>
+                  <tr data-user-row="${u.id}" data-search="${esc((u.username+" "+u.email+" "+u.id).toLowerCase())}">
+                    <td><b>${esc(u.username)}</b><small class="muted block">OPERATOR #${u.id}</small></td>
                     <td>${esc(u.email)}</td>
                     <td>${canManage && u.role !== "super_admin" ? `
                       <select data-user-role="${u.id}">
@@ -572,7 +582,7 @@ async function loadAdmin() {
                     <td>${canManage && u.role !== "super_admin" ? `
                       <label class="inline-check"><input type="checkbox" data-user-active="${u.id}" ${u.active ? "checked" : ""}> ACTIVE</label>
                     ` : (u.active ? "ACTIVE" : "SUSPENDED")}</td>
-                    ${canManage ? `<td>${u.role !== "super_admin" ? `<button class="filter" data-save-user="${u.id}">SAVE</button>` : "PROTECTED"}</td>` : ""}
+                    ${canManage ? `<td>${u.role !== "super_admin" ? `<button class="filter" data-save-user="${u.id}">SAVE</button><button class="filter danger" data-delete-user="${u.id}">DELETE</button>` : "PROTECTED"}</td>` : ""}
                   </tr>
                 `).join("")}
               </tbody>
@@ -581,6 +591,10 @@ async function loadAdmin() {
         </div>
       `;
 
+      $("#userSearch").oninput = e => {
+        const q = e.target.value.trim().toLowerCase();
+        box.querySelectorAll("[data-user-row]").forEach(row => row.hidden = !row.dataset.search.includes(q));
+      };
       box.querySelectorAll("[data-save-user]").forEach(btn => {
         btn.onclick = async () => {
           const id = Number(btn.dataset.saveUser);
@@ -596,6 +610,26 @@ async function loadAdmin() {
           } catch (err) { toast(err.message); }
         };
       });
+
+      box.querySelectorAll("[data-delete-user]").forEach(btn => {
+        btn.onclick = async () => {
+          const id = Number(btn.dataset.deleteUser);
+          const target = rows.find(u => u.id === id);
+          if (!target) return;
+          if (!confirm("Permanently delete @" + target.username + "? This removes the account, solve records and leaderboard score. Audit history is retained with the actor anonymised. This cannot be undone.")) return;
+          const confirmation = prompt("Type the exact username to confirm deletion: " + target.username);
+          if (confirmation !== target.username) {
+            toast("Deletion cancelled — username did not match");
+            return;
+          }
+          try {
+            await api("/admin/users/" + id, {method:"DELETE"});
+            toast("User permanently deleted");
+            await loadAdmin();
+            await loadLeaderboard();
+          } catch (err) { toast(err.message); }
+        };
+      });
     }
 
     // SETTINGS
@@ -607,6 +641,8 @@ async function loadAdmin() {
       }
 
       const s = await api("/admin/settings");
+      const comp = s.competition || {};
+      const ui = s.interface || {};
 
       box.innerHTML = `
         <div class="panel">
@@ -648,14 +684,21 @@ async function loadAdmin() {
                 value="${esc(s.brand.background)}">
             </label>
 
+            <label><input type="checkbox" name="show_logo" ${s.brand.show_logo !== false ? "checked" : ""}> SHOW BRAND LOGO</label>
+
             <label>
               WORLD ENVIRONMENT
               <select name="environment">
-                <option value="neon-frontier">Neon Frontier</option>
-                <option value="void-grid">Void Grid</option>
-                <option value="data-core">Data Core</option>
+                <option value="neon-frontier" ${s.world.environment === "neon-frontier" ? "selected" : ""}>Neon Frontier</option>
+                <option value="void-grid" ${s.world.environment === "void-grid" ? "selected" : ""}>Void Grid</option>
+                <option value="data-core" ${s.world.environment === "data-core" ? "selected" : ""}>Data Core</option>
               </select>
             </label>
+
+            <label>ANIMATION INTENSITY <input name="motion_intensity" type="range" min="0" max="100" value="${Number(ui.motion_intensity ?? 75)}"></label>
+            <label>GLOW INTENSITY <input name="glow_intensity" type="range" min="0" max="100" value="${Number(ui.glow_intensity ?? 45)}"></label>
+            <label>INTERFACE DENSITY<select name="density"><option value="comfortable" ${ui.density !== "compact" ? "selected" : ""}>Comfortable</option><option value="compact" ${ui.density === "compact" ? "selected" : ""}>Compact</option></select></label>
+            <label>CAMERA SPEED<input name="camera_speed" type="number" min="0.2" max="3" step="0.1" value="${Number(s.world.camera_speed ?? 1)}"></label>
 
             <label>
               <input type="checkbox" name="enabled"
@@ -670,6 +713,18 @@ async function loadAdmin() {
             </label>
 
             <label>
+              <input type="checkbox" name="boot_intro"
+                ${ui.boot_intro !== false ? "checked" : ""}>
+              CINEMATIC BOOT INTRO
+            </label>
+
+            <label>
+              <input type="checkbox" name="ui_particles"
+                ${ui.particles !== false ? "checked" : ""}>
+              INTERFACE PARTICLES
+            </label>
+
+            <label>
               <input type="checkbox" name="registration_open"
                 ${s.site.registration_open ? "checked" : ""}>
               PUBLIC REGISTRATION
@@ -681,8 +736,22 @@ async function loadAdmin() {
               MAINTENANCE MODE
             </label>
 
+            <div class="settings-subhead span2"><span>GLOBAL COMPETITION / TOP OPERATORS</span><small>Public scoreboard configuration</small></div>
+            <label>COMPETITION TITLE<input name="comp_title" maxlength="80" value="${esc(comp.title || "GLOBAL COMPETITION")}"></label>
+            <label>SEASON LABEL<input name="comp_season" maxlength="80" value="${esc(comp.season || "SEASON 01")}"></label>
+            <label>SECTION HEADING<input name="comp_subtitle" maxlength="80" value="${esc(comp.subtitle || "TOP OPERATORS")}"></label>
+            <label>STATUS<select name="comp_status">${["upcoming","live","paused","completed"].map(x => `<option value="${x}" ${(comp.status || "live") === x ? "selected" : ""}>${x.toUpperCase()}</option>`).join("")}</select></label>
+            <label class="span2">DESCRIPTION<textarea name="comp_description" maxlength="500">${esc(comp.description || "The operators leading the arena.")}</textarea></label>
+            <label>START DATE / TIME<input name="comp_starts" type="datetime-local" value="${esc(localDateTime(comp.starts_at))}"></label>
+            <label>END DATE / TIME<input name="comp_ends" type="datetime-local" value="${esc(localDateTime(comp.ends_at))}"></label>
+            <label>TOP OPERATORS TO DISPLAY<input name="comp_max" type="number" min="3" max="100" value="${Number(comp.max_operators || 20)}"></label>
+            <label><input type="checkbox" name="comp_visible" ${comp.leaderboard_visible !== false ? "checked" : ""}> SHOW PUBLIC LEADERBOARD</label>
+            <label><input type="checkbox" name="comp_scores" ${comp.show_scores !== false ? "checked" : ""}> SHOW SCORES</label>
+            <label><input type="checkbox" name="comp_solves" ${comp.show_solves !== false ? "checked" : ""}> SHOW SOLVE COUNTS</label>
+            <label><input type="checkbox" name="comp_top3" ${comp.highlight_top_three !== false ? "checked" : ""}> HIGHLIGHT TOP THREE</label>
+
             <button class="btn primary span2">
-              SAVE CONFIGURATION
+              SAVE ALL CONFIGURATION
             </button>
 
           </form>
@@ -704,7 +773,8 @@ async function loadAdmin() {
                   tagline: f.get("tagline"),
                   primary: f.get("primary"),
                   accent: f.get("accent"),
-                  background: f.get("background")
+                  background: f.get("background"),
+                  show_logo: f.has("show_logo")
                 }
               })
             }),
@@ -716,7 +786,7 @@ async function loadAdmin() {
                   enabled: f.has("enabled"),
                   particles: f.has("particles"),
                   environment: f.get("environment"),
-                  camera_speed: 1
+                  camera_speed: Number(f.get("camera_speed"))
                 }
               })
             }),
@@ -727,6 +797,37 @@ async function loadAdmin() {
                 value: {
                   registration_open: f.has("registration_open"),
                   maintenance_mode: f.has("maintenance_mode")
+                }
+              })
+            }),
+            api("/admin/settings/competition", {
+              method: "PUT",
+              body: JSON.stringify({
+                value: {
+                  title: f.get("comp_title"),
+                  season: f.get("comp_season"),
+                  subtitle: f.get("comp_subtitle"),
+                  description: f.get("comp_description"),
+                  status: f.get("comp_status"),
+                  starts_at: f.get("comp_starts") ? new Date(f.get("comp_starts")).toISOString() : "",
+                  ends_at: f.get("comp_ends") ? new Date(f.get("comp_ends")).toISOString() : "",
+                  max_operators: Number(f.get("comp_max")),
+                  leaderboard_visible: f.has("comp_visible"),
+                  show_scores: f.has("comp_scores"),
+                  show_solves: f.has("comp_solves"),
+                  highlight_top_three: f.has("comp_top3")
+                }
+              })
+            }),
+            api("/admin/settings/interface", {
+              method: "PUT",
+              body: JSON.stringify({
+                value: {
+                  motion_intensity: Number(f.get("motion_intensity")),
+                  glow_intensity: Number(f.get("glow_intensity")),
+                  density: f.get("density"),
+                  boot_intro: f.has("boot_intro"),
+                  particles: f.has("ui_particles")
                 }
               })
             })
@@ -892,6 +993,7 @@ async function loadAdmin() {
 async function applyConfig() {
   try {
     const c = await api("/public/config");
+    publicConfig = c;
 
     document.documentElement.style.setProperty(
       "--lime",
@@ -910,6 +1012,7 @@ async function applyConfig() {
 
     $("#brandName").textContent =
       c.brand.name || "PSYCHOMODS";
+    document.body.classList.toggle("logo-hidden", c.brand.show_logo === false);
 
     $("#tagline").textContent =
       c.brand.tagline || "ENTER. EXPLORE. EXPLOIT.";
@@ -924,6 +1027,40 @@ async function applyConfig() {
         ? "WORLD ENGINE / OFFLINE"
         : "WORLD ENGINE / ACTIVE";
 
+    const comp = c.competition || {};
+    const eyebrow = $("#competitionEyebrow");
+    const heading = $("#competitionHeading");
+    const subtitle = $("#competitionSubheading");
+    const status = $("#competitionStatus");
+    if (eyebrow) eyebrow.textContent = (comp.title || "GLOBAL COMPETITION") + " / " + (comp.season || "SEASON 01");
+    if (heading) heading.textContent = comp.subtitle || "TOP OPERATORS";
+    if (subtitle) subtitle.textContent = comp.description || "The operators leading the arena.";
+    if (status) status.textContent = (comp.status || "LIVE").toUpperCase();
+    $("#rankings").classList.toggle("hidden", comp.leaderboard_visible === false);
+    const motionLevel = Number(c.interface?.motion_intensity ?? 75) / 100;
+    const glowLevel = Number(c.interface?.glow_intensity ?? 45) / 100;
+    document.documentElement.style.setProperty("--motion-intensity", String(motionLevel));
+    document.documentElement.style.setProperty("--motion-grid-duration", (9 * (2 - motionLevel)) + "s");
+    document.documentElement.style.setProperty("--motion-logo-duration", (4 * (2 - motionLevel)) + "s");
+    document.documentElement.style.setProperty("--glow-intensity", String(glowLevel));
+    document.documentElement.style.setProperty("--glow-blur", (16 * glowLevel / 0.45) + "px");
+    document.documentElement.style.setProperty("--glow-blur-secondary", (38 * glowLevel / 0.45) + "px");
+    document.documentElement.style.setProperty("--glow-opacity", String(0.08 + glowLevel * 0.45));
+    document.documentElement.dataset.density = c.interface?.density || "comfortable";
+    document.documentElement.dataset.environment = c.world?.environment || "neon-frontier";
+    worldCameraSpeed = Number(c.world?.camera_speed || 1);
+    document.body.classList.toggle("ui-particles-off", c.interface?.particles === false);
+    const motion = Number(c.interface?.motion_intensity ?? 75);
+    document.body.classList.toggle("motion-off", motion === 0);
+    document.body.classList.toggle("world-particles-off", c.world?.particles === false);
+    if (c.interface?.boot_intro === false) {
+      const boot = $("#bootScreen");
+      if (boot) boot.remove();
+      document.body.classList.remove("is-booting");
+      document.body.classList.add("boot-reveal");
+    }
+    await loadLeaderboard();
+
   } catch (e) {
     console.error("Configuration loading failed:", e);
   }
@@ -937,6 +1074,7 @@ const canvas = $("#world");
 const ctx = canvas.getContext("2d");
 
 let W, H;
+let worldCameraSpeed = 1;
 let pts = [];
 
 let pointer = {
@@ -969,8 +1107,8 @@ function draw() {
   ctx.clearRect(0, 0, W, H);
 
   for (const p of pts) {
-    p.x += p.vx * devicePixelRatio;
-    p.y += p.vy * devicePixelRatio;
+    p.x += p.vx * devicePixelRatio * worldCameraSpeed;
+    p.y += p.vy * devicePixelRatio * worldCameraSpeed;
 
     if (p.x < 0 || p.x > W) p.vx *= -1;
     if (p.y < 0 || p.y > H) p.vy *= -1;
