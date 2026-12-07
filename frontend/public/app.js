@@ -9,6 +9,7 @@ let authMode = "login";
 let challenges = [];
 let filter = "All";
 let adminTab = "overview";
+let publicConfig = null;
 
 // API CONNECTION
 const api = async (path, opts = {}) => {
@@ -317,31 +318,28 @@ window.submitFlag = async id => {
 async function loadLeaderboard() {
   try {
     const rows = await api("/leaderboard");
-
+    const comp = publicConfig?.competition || {};
+    const showScore = comp.show_scores !== false;
+    const showSolves = comp.show_solves !== false;
     $("#leaderboard").innerHTML = rows.length
       ? `
         <div class="rank-row">
-          <b>RANK</b>
-          <b>OPERATOR</b>
-          <b>SCORE</b>
-          <b>SOLVES</b>
+          <b>RANK</b><b>OPERATOR</b>
+          ${showScore ? "<b>SCORE</b>" : ""}
+          ${showSolves ? "<b>SOLVES</b>" : ""}
         </div>
-        ${
-          rows.slice(0, 20).map(x => `
-            <div class="rank-row">
-              <span>#${x.rank}</span>
-              <b>${esc(x.username)}</b>
-              <span>${x.score}</span>
-              <span>${x.solves}</span>
-            </div>
-          `).join("")
-        }
+        ${rows.map(x => `
+          <div class="rank-row">
+            <span>${comp.highlight_top_three !== false && x.rank <= 3 ? ["①","②","③"][x.rank-1] : "#"+x.rank}</span>
+            <b>${esc(x.username)}</b>
+            ${showScore ? `<span>${x.score}</span>` : ""}
+            ${showSolves ? `<span>${x.solves}</span>` : ""}
+          </div>
+        `).join("")}
       `
       : '<div class="empty">No scores yet. Be the first operator.</div>';
-
   } catch {
-    $("#leaderboard").innerHTML =
-      '<div class="empty">Leaderboard unavailable.</div>';
+    $("#leaderboard").innerHTML = '<div class="empty">Leaderboard unavailable.</div>';
   }
 }
 
@@ -551,17 +549,18 @@ async function loadAdmin() {
       const canManage = me.role === "super_admin";
       const roles = ["player","admin","ctf_manager","challenge_author","moderator","support"];
 
+      const activeCount = rows.filter(u => u.active).length;
       box.innerHTML = `
+        <div class="admin-summary"><div><span>REGISTERED OPERATORS</span><strong>${rows.length}</strong></div><div><span>ACTIVE ACCOUNTS</span><strong>${activeCount}</strong></div><div><span>SUSPENDED</span><strong>${rows.length-activeCount}</strong></div></div>
         <div class="panel">
-          <h3>Registered operators</h3>
-          <p class="muted">Role changes and account suspension are restricted to the Super Admin.</p>
+          <div class="admin-panel-head"><div><h3>Operator directory</h3><p class="muted">Role changes, access control and account lifecycle.</p></div><label class="admin-search">SEARCH OPERATORS<input id="userSearch" type="search" placeholder="Username, email or ID…"></label></div>
           <div class="table-scroll">
             <table class="data-table">
               <thead><tr><th>OPERATOR</th><th>EMAIL</th><th>ROLE</th><th>VERIFICATION</th><th>STATUS</th>${canManage ? "<th>ACTION</th>" : ""}</tr></thead>
               <tbody>
                 ${rows.map(u => `
-                  <tr>
-                    <td><b>${esc(u.username)}</b><small class="muted block">#${u.id}</small></td>
+                  <tr data-user-row="${u.id}" data-search="${esc((u.username+" "+u.email+" "+u.id).toLowerCase())}">
+                    <td><b>${esc(u.username)}</b><small class="muted block">OPERATOR #${u.id}</small></td>
                     <td>${esc(u.email)}</td>
                     <td>${canManage && u.role !== "super_admin" ? `
                       <select data-user-role="${u.id}">
@@ -581,6 +580,10 @@ async function loadAdmin() {
         </div>
       `;
 
+      $("#userSearch").oninput = e => {
+        const q = e.target.value.trim().toLowerCase();
+        box.querySelectorAll("[data-user-row]").forEach(row => row.hidden = !row.dataset.search.includes(q));
+      };
       box.querySelectorAll("[data-save-user]").forEach(btn => {
         btn.onclick = async () => {
           const id = Number(btn.dataset.saveUser);
@@ -959,6 +962,7 @@ async function loadAdmin() {
 async function applyConfig() {
   try {
     const c = await api("/public/config");
+    publicConfig = c;
 
     document.documentElement.style.setProperty(
       "--lime",
@@ -1001,6 +1005,10 @@ async function applyConfig() {
     if (subtitle) subtitle.textContent = comp.description || "The operators leading the arena.";
     if (status) status.textContent = (comp.status || "LIVE").toUpperCase();
     $("#rankings").classList.toggle("hidden", comp.leaderboard_visible === false);
+    document.documentElement.style.setProperty("--motion-intensity", String(Number(c.interface?.motion_intensity ?? 75) / 100));
+    document.documentElement.style.setProperty("--glow-intensity", String(Number(c.interface?.glow_intensity ?? 45) / 100));
+    document.documentElement.dataset.density = c.interface?.density || "comfortable";
+    await loadLeaderboard();
 
   } catch (e) {
     console.error("Configuration loading failed:", e);
