@@ -310,7 +310,7 @@ def smtp_ready():
 
 def send_verification_email(email, username, token):
     if not smtp_ready():
-        raise RuntimeError("Email verification is not configured. Set SMTP_HOST, SMTP_USER, SMTP_PASSWORD and SMTP_FROM.")
+        raise RuntimeError("Email verification is not configured. Set SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM and API_PUBLIC_URL.")
     host = os.environ["SMTP_HOST"]
     port = int(os.getenv("SMTP_PORT", "465"))
     frontend_url = os.getenv("FRONTEND_URL", FRONTEND_ORIGINS[0] if FRONTEND_ORIGINS else "")
