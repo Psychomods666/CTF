@@ -34,6 +34,7 @@ from .schemas import (
     SettingIn,
     SubmitFlagIn,
     ChallengeUpdateIn,
+    VerificationResendIn,
 )
 from .security import (
     hash_password,
