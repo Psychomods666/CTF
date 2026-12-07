@@ -881,15 +881,15 @@ def leaderboard(
         .limit(max(3, min(100, int(competition.get("max_operators", 20)))))
     ).all()
 
-    return [
-        {
-            "rank": i + 1,
-            "username": row.username,
-            "score": int(row.score or 0),
-            "solves": row.solves,
-        }
-        for i, row in enumerate(rows)
-    ]
+    result = []
+    for i, row in enumerate(rows):
+        entry = {"rank": i + 1, "username": row.username}
+        if competition.get("show_scores") is not False:
+            entry["score"] = int(row.score or 0)
+        if competition.get("show_solves") is not False:
+            entry["solves"] = int(row.solves or 0)
+        result.append(entry)
+    return result
 
 
 # --------------------------------------------------
