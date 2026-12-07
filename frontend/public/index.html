@@ -50,6 +50,11 @@
   <div class="hero-actions"><button class="btn primary large" id="enterWorld">ENTER THE WORLD <span>↗</span></button><a class="btn ghost large" href="#missions">EXPLORE MISSIONS</a></div>
   <div class="hero-meta"><span>01 / THINK</span><span>02 / EXPLOIT</span><span>03 / DECODE</span><span>04 / CONQUER</span></div>
 </section>
+<section id="operatorDashboard" class="section operator-dashboard hidden">
+  <div class="section-head"><div><div class="eyebrow">OPERATOR PROFILE / PERSONAL INTELLIGENCE</div><h2>YOUR <span class="lime">PROGRESS</span></h2></div><span class="muted" id="profileRank">RANK —</span></div>
+  <div id="profileStats" class="stats"></div>
+  <div class="panel"><div class="admin-panel-head"><div><h3>Recent mission activity</h3><p class="muted">Your latest verified challenge captures.</p></div></div><div id="profileActivity" class="activity-list"><div class="empty">No activity yet.</div></div></div>
+</section>
 <section class="world-panel" id="worldPanel">
   <div class="world-label"><span>LIVE WORLD MAP</span><span id="worldStatus">WORLD ENGINE / ACTIVE</span></div>
   <div class="world-caption"><strong>THE FRONTIER</strong><span>Drag to explore · Select a node to filter missions</span></div>
@@ -73,7 +78,7 @@
 </section>
 <section id="admin" class="section admin-section hidden">
   <div class="section-head"><div><div class="eyebrow">RESTRICTED ACCESS / 009</div><h2>ADMIN <span class="lime">CONTROL</span></h2></div><span class="muted" id="adminRole"></span></div>
-  <div class="admin-tabs"><button class="filter active" data-admin="overview">OVERVIEW</button><button class="filter" data-admin="challenges">CHALLENGES</button><button class="filter" data-admin="users">USERS</button><button class="filter" data-admin="settings">GLOBAL SETTINGS</button><button class="filter" data-admin="audit">AUDIT LOG</button><button class="filter super-only hidden" data-admin="admins">ADMINS</button></div>
+  <div class="admin-tabs"><button class="filter active" data-admin="overview">OVERVIEW</button><button class="filter" data-admin="analytics">ANALYTICS</button><button class="filter" data-admin="challenges">CHALLENGES</button><button class="filter" data-admin="users">USERS</button><button class="filter" data-admin="settings">GLOBAL SETTINGS</button><button class="filter" data-admin="audit">AUDIT LOG</button><button class="filter super-only hidden" data-admin="admins">ADMINS</button></div>
   <div id="adminContent" class="admin-content"></div>
 </section>
 <section id="about" class="footer-cta"><div class="eyebrow">YOUR NEXT MOVE STARTS HERE</div><h2>THINK LIKE AN<br><span class="lime">ATTACKER.</span></h2><p>Train ethically. Compete fairly. Build real skills.</p><button class="btn primary large" id="footerJoin">JOIN THE ARENA ↗</button></section>
