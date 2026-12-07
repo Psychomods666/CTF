@@ -29,3 +29,14 @@ class SettingIn(BaseModel):
 
 class SubmitFlagIn(BaseModel):
     flag: str = Field(min_length=1, max_length=256)
+
+
+class ChallengeUpdateIn(BaseModel):
+    slug: str = Field(min_length=3, max_length=80, pattern=r"^[a-z0-9-]+$")
+    title: str = Field(min_length=2, max_length=120)
+    category: str = Field(min_length=2, max_length=40)
+    difficulty: Literal["easy", "medium", "hard", "insane"] = "easy"
+    points: int = Field(ge=1, le=10000)
+    description: str = Field(min_length=5, max_length=10000)
+    flag: str | None = Field(default=None, min_length=4, max_length=256)
+    published: bool = False
