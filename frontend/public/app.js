@@ -330,6 +330,8 @@ async function loadLeaderboard() {
     const comp = publicConfig?.competition || {};
     const showScore = comp.show_scores !== false;
     const showSolves = comp.show_solves !== false;
+    const columns = showScore && showSolves ? "70px minmax(0,1fr) 100px 90px" : (showScore || showSolves ? "70px minmax(0,1fr) 100px" : "70px minmax(0,1fr)");
+    $("#leaderboard").style.setProperty("--leaderboard-columns", columns);
     $("#leaderboard").innerHTML = rows.length
       ? `
         <div class="rank-row">
@@ -338,7 +340,7 @@ async function loadLeaderboard() {
           ${showSolves ? "<b>SOLVES</b>" : ""}
         </div>
         ${rows.map(x => `
-          <div class="rank-row">
+          <div class="rank-row ${comp.highlight_top_three !== false && x.rank <= 3 ? "top-three" : ""}">
             <span>${comp.highlight_top_three !== false && x.rank <= 3 ? ["①","②","③"][x.rank-1] : "#"+x.rank}</span>
             <b>${esc(x.username)}</b>
             ${showScore ? `<span>${x.score}</span>` : ""}
