@@ -1076,7 +1076,7 @@ const ctx = canvas.getContext("2d");
 
 let W, H;
 let worldCameraSpeed = 1;
-let worldPixelRatio = Math.min(window.worldPixelRatio || 1, 2);
+let worldPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 const worldReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let pts = [];
 
@@ -1086,7 +1086,7 @@ let pointer = {
 };
 
 function resize() {
-  worldPixelRatio = Math.min(window.worldPixelRatio || 1, 2);
+  worldPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   W = canvas.width = innerWidth * worldPixelRatio;
   H = canvas.height = innerHeight * worldPixelRatio;
 
