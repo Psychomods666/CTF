@@ -50,7 +50,7 @@ SECURE_COOKIE = (
     os.getenv("COOKIE_SECURE", "true").lower() == "true"
 )
 
-FRONTEND_ORIGIN = "https://ctf-frontend-jade.vercel.app"
+FRONTEND_ORIGIN = "https://psychomods-ctf.vercel.app"
 
 SUPER_ROLES = (
     "super_admin",
