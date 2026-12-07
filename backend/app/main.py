@@ -1095,19 +1095,39 @@ def put_setting(
                 "Brand name must be 2-50 characters",
             )
 
+    if key == "world" and "camera_speed" in value:
+        try:
+            speed = float(value["camera_speed"])
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Camera speed must be a number")
+        if not 0.2 <= speed <= 3:
+            raise HTTPException(400, "Camera speed must be between 0.2 and 3")
+
     if key == "competition":
         if value.get("status", "live") not in ("upcoming", "live", "paused", "completed"):
             raise HTTPException(400, "Invalid competition status")
-        if "max_operators" in value and not 3 <= int(value["max_operators"]) <= 100:
-            raise HTTPException(400, "Top Operators must be between 3 and 100")
+        if "max_operators" in value:
+            try:
+                max_operators = int(value["max_operators"])
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Top Operators must be a whole number")
+            if not 3 <= max_operators <= 100:
+                raise HTTPException(400, "Top Operators must be between 3 and 100")
         for field in ("title", "season", "subtitle"):
             if field in value and not 2 <= len(str(value[field]).strip()) <= 80:
                 raise HTTPException(400, f"{field} must be 2-80 characters")
+        if "description" in value and len(str(value["description"])) > 500:
+            raise HTTPException(400, "Competition description must be 500 characters or fewer")
+
     if key == "interface":
-        if "motion_intensity" in value and not 0 <= int(value["motion_intensity"]) <= 100:
-            raise HTTPException(400, "Motion intensity must be 0-100")
-        if "glow_intensity" in value and not 0 <= int(value["glow_intensity"]) <= 100:
-            raise HTTPException(400, "Glow intensity must be 0-100")
+        for field, label in (("motion_intensity", "Motion"), ("glow_intensity", "Glow")):
+            if field in value:
+                try:
+                    amount = int(value[field])
+                except (TypeError, ValueError):
+                    raise HTTPException(400, f"{label} intensity must be a whole number")
+                if not 0 <= amount <= 100:
+                    raise HTTPException(400, f"{label} intensity must be 0-100")
         if value.get("density", "comfortable") not in ("comfortable", "compact"):
             raise HTTPException(400, "Invalid interface density")
 
