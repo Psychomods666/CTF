@@ -81,3 +81,8 @@ body:not(.motion-off) .boot-grid{animation-duration:calc(9s * (2 - var(--motion-
 body:not(.motion-off) .boot-logo-wrap{animation-duration:calc(4s * (2 - var(--motion-intensity,.75)))}
 .boot-logo-glow{opacity:calc(.08 + var(--glow-intensity,.45) * .45)}
 .boot-logo{filter:drop-shadow(0 0 calc(16px * var(--glow-intensity,.45)) #b7ff0088) drop-shadow(0 0 calc(38px * var(--glow-intensity,.45)) #5b18ff66)}
+
+:root[data-environment="void-grid"] #world{filter:hue-rotate(70deg) saturate(.8)}
+:root[data-environment="data-core"] #world{filter:hue-rotate(220deg) saturate(1.25)}
+:root[data-environment="neon-frontier"] #world{filter:none}
+body.ui-particles-off .noise{display:none!important}
