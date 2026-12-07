@@ -1115,6 +1115,7 @@ async function applyConfig() {
     document.documentElement.dataset.density = c.interface?.density || "comfortable";
     document.documentElement.dataset.environment = c.world?.environment || "neon-frontier";
     worldCameraSpeed = Number(c.world?.camera_speed || 1);
+    document.documentElement.style.setProperty("--world-camera-speed", String(worldCameraSpeed));
     document.body.classList.toggle("ui-particles-off", c.interface?.particles === false);
     const motion = Number(c.interface?.motion_intensity ?? 75);
     document.body.classList.toggle("motion-off", motion === 0 || worldReducedMotion);
