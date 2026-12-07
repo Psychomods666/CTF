@@ -45,13 +45,26 @@
   <div class="top-actions"><span id="whoami" class="muted"></span><button id="loginOpen" class="btn ghost">LOGIN</button><button id="registerOpen" class="btn primary">JOIN ARENA</button><button id="profileOpen" class="btn ghost hidden" type="button" aria-controls="operatorDashboard">PROFILE</button><button id="accountOpen" class="btn ghost hidden" type="button" aria-controls="accountSettings" aria-expanded="false"><span aria-hidden="true">⚙</span> SETTINGS</button><button id="logout" class="btn ghost hidden">LOGOUT</button></div>
 </header>
 <main>
-<section class="hero">
-  <div class="eyebrow"><span class="pulse"></span> CYBERSPACE IS ONLINE <span class="line"></span> CTF PLATFORM</div>
-  <h1>ENTER THE<br><span class="outline">DIGITAL</span> FRONTIER<span class="lime">.</span></h1>
-  <p id="tagline">Explore the unknown. Break the code. Capture the flag.</p>
-  <div class="hero-actions"><button class="btn primary large" id="enterWorld">ENTER THE WORLD <span>↗</span></button><a class="btn ghost large" href="#missions">EXPLORE MISSIONS</a></div>
-  <div class="hero-meta"><span>01 / THINK</span><span>02 / EXPLOIT</span><span>03 / DECODE</span><span>04 / CONQUER</span></div>
+<section class="hero hero-command">
+  <div class="hero-copy">
+    <div class="eyebrow"><span class="pulse"></span> CYBERSPACE IS ONLINE <span class="line"></span> CTF PLATFORM</div>
+    <h1>ENTER THE<br><span class="outline">DIGITAL</span> FRONTIER<span class="lime">.</span></h1>
+    <p id="tagline">Explore the unknown. Break the code. Capture the flag.</p>
+    <div class="hero-actions"><button class="btn primary large" id="enterWorld">OPEN LIVE WORLD <span>↗</span></button><a class="btn ghost large" href="#missions">BROWSE MISSIONS</a></div>
+    <div class="hero-meta"><span>01 / THINK</span><span>02 / EXPLOIT</span><span>03 / DECODE</span><span>04 / CONQUER</span></div>
+  </div>
+  <aside class="hero-console" aria-label="Live arena console">
+    <div class="console-head"><span><i class="world-live-dot"></i> ARENA SYSTEM</span><span id="heroSystemState">INITIALIZING</span></div>
+    <div class="console-radar" aria-hidden="true"><div class="radar-ring radar-ring-a"></div><div class="radar-ring radar-ring-b"></div><div class="radar-sweep"></div><span class="radar-core"></span></div>
+    <div class="console-metrics"><div><small>VERIFIED CAPTURES / 1H</small><strong id="heroCaptureCount">—</strong></div><div><small>ACTIVE SECTORS</small><strong id="heroSectorCount">—</strong></div></div>
+    <a class="console-link" href="#worldPanel">OPEN OPERATIONS MAP <span>↗</span></a>
+    <a class="console-link" href="#rankings">VIEW GLOBAL RANKINGS <span>↗</span></a>
+    <div class="console-foot"><span>ANONYMOUS TELEMETRY</span><span>BUILD / 01.0</span></div>
+  </aside>
 </section>
+<nav class="command-dock" aria-label="Quick navigation">
+  <a href="#worldPanel" data-dock="world">WORLD</a><a href="#missions" data-dock="missions">MISSIONS</a><a href="#rankings" data-dock="rankings">RANKINGS</a><a href="#about" data-dock="about">ABOUT</a>
+</nav>
 <section id="operatorDashboard" class="section operator-dashboard hidden">
   <div class="section-head"><div><div class="eyebrow">OPERATOR PROFILE / PERSONAL INTELLIGENCE</div><h2>YOUR <span class="lime">PROGRESS</span></h2></div><span class="muted" id="profileRank">RANK —</span></div>
   <div id="profileStats" class="stats"></div>
@@ -61,18 +74,20 @@
   <div class="section-head"><div><div class="eyebrow">OPERATOR IDENTITY / SECURITY</div><h2>ACCOUNT <span class="lime">SETTINGS</span></h2><p class="muted">Manage your profile, email verification and password.</p></div></div>
   <div class="panel account-settings-panel"><form id="profileSettingsForm" class="admin-form"><label>USERNAME<input name="username" minlength="3" maxlength="32" required></label><label>EMAIL ADDRESS<input name="email" type="email" required></label><label>CURRENT PASSWORD<input name="current_password" type="password" autocomplete="current-password" required></label><label>NEW PASSWORD <small class="muted">Leave blank to keep current password</small><input name="new_password" type="password" minlength="12" autocomplete="new-password"></label><div class="form-actions span2"><button class="btn primary">SAVE ACCOUNT SETTINGS</button><span class="muted" id="profileSettingsStatus" aria-live="polite"></span></div></form></div>
 </section>
-<section class="world-panel" id="worldPanel">
+<section class="world-panel live-world-panel" id="worldPanel" aria-label="Interactive live cyber activity map">
   <canvas id="world3d" class="world3d-canvas" aria-hidden="true"></canvas>
-  <div class="world-label"><span>LIVE WORLD MAP</span><span id="worldStatus">WORLD ENGINE / ACTIVE</span><span id="worldTelemetry" class="world-telemetry">SYNCING TELEMETRY</span></div>
-  <div class="world-caption"><strong>THE FRONTIER</strong><span>Drag to rotate · Arrow keys to explore · Select a node to filter missions</span></div>
-  <div class="world-nodes">
-    <button data-category="Web" style="--x:20%;--y:43%">WEB<span>01</span></button>
-    <button data-category="Crypto" style="--x:40%;--y:22%">CRYPTO<span>02</span></button>
-    <button data-category="Forensics" style="--x:63%;--y:36%">FORENSICS<span>03</span></button>
-    <button data-category="Network" style="--x:78%;--y:65%">NETWORK<span>04</span></button>
-    <button data-category="OSINT" style="--x:43%;--y:76%">OSINT<span>05</span></button>
+  <div class="world-label"><span><i class="world-live-dot"></i> LIVE ACTIVITY MAP</span><span id="worldStatus">CONNECTING TO WORLD ENGINE</span><span id="worldTelemetry" class="world-telemetry">SYNCING REAL ACTIVITY</span></div>
+  <div class="world-map-heading"><div><span class="eyebrow">GLOBAL CYBER OPERATIONS / REAL-TIME</span><h2>THE <span class="lime">NETWORK</span></h2><p>Explore live challenge sectors. Activity is aggregated from verified captures; operator locations are never exposed.</p></div><div class="world-map-controls"><button type="button" id="worldReset" class="filter">RESET VIEW</button><button type="button" id="worldPause" class="filter" aria-pressed="false">PAUSE FEED</button></div></div>
+  <div class="world-nodes" role="group" aria-label="Challenge sectors. Select a sector to filter missions.">
+    <button data-category="Web" style="--x:18%;--y:46%"><b>WEB</b><span data-count>0 CAPTURES / 1H</span></button>
+    <button data-category="Crypto" style="--x:39%;--y:22%"><b>CRYPTO</b><span data-count>0 CAPTURES / 1H</span></button>
+    <button data-category="Forensics" style="--x:64%;--y:35%"><b>FORENSICS</b><span data-count>0 CAPTURES / 1H</span></button>
+    <button data-category="Network" style="--x:82%;--y:61%"><b>NETWORK</b><span data-count>0 CAPTURES / 1H</span></button>
+    <button data-category="OSINT" style="--x:43%;--y:76%"><b>OSINT</b><span data-count>0 CAPTURES / 1H</span></button>
   </div>
-  <div class="world-foot"><span>SECTOR SELECTOR</span><span>NEURAL LINK ESTABLISHED</span></div>
+  <aside class="world-activity" aria-live="polite"><div class="world-activity-head"><strong>LIVE CAPTURE STREAM</strong><span id="worldLastSync">WAITING FOR FIRST SYNC</span></div><div id="worldActivityFeed"><p class="world-empty">No verified captures in the last hour.</p></div></aside>
+  <div class="world-caption"><strong>INTERACTIVE WORLD</strong><span>Drag to orbit · Arrow keys to navigate · Select a sector to filter missions</span></div>
+  <div class="world-foot"><span>ANONYMOUS AGGREGATE TELEMETRY</span><span id="worldPrivacy">NO PLAYER LOCATION TRACKING</span></div>
 </section>
 <section id="missions" class="section">
   <div class="section-head"><div><div class="eyebrow">MISSION DATABASE / 001</div><h2>ACTIVE <span class="lime">MISSIONS</span></h2></div><span class="muted" id="missionCount">AUTHENTICATE TO ACCESS</span></div>
@@ -97,5 +112,6 @@
 <script src="/boot.js" defer></script>
 <script src="/motion.js" defer></script>
 <script src="/experience.js" defer></script>
+<script src="/live-map.js" defer></script>
 <script type="module" src="/world3d.js"></script>
 </body></html>

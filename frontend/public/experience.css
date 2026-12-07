@@ -149,3 +149,32 @@ footer{background:#040504;border-top-color:#ffffff12;padding:28px clamp(18px,6vw
  .challenge-card,.btn,.filter,.topbar,nav a{transition:none!important}
  #experienceProgress{display:none}
 }
+
+
+/* Command-centre experience: information first, exploration always one tap away. */
+.hero-command{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(270px,.62fr);align-items:center;gap:clamp(35px,7vw,110px);padding-left:clamp(24px,8vw,130px);padding-right:clamp(24px,8vw,130px)}
+.hero-copy{min-width:0}
+.hero-console{position:relative;z-index:2;max-width:390px;width:100%;justify-self:end;padding:19px 20px 14px;border:1px solid rgba(183,255,0,.22);background:linear-gradient(145deg,rgba(12,20,14,.84),rgba(6,9,8,.9) 68%,rgba(20,10,34,.7));box-shadow:0 24px 80px #0008,inset 0 1px #ffffff0b;backdrop-filter:blur(18px);overflow:hidden}
+.hero-console:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(125deg,transparent 25%,#b7ff0008 50%,transparent 75%);transform:translateX(-110%);animation:consoleSweep 8s ease-in-out infinite}
+.console-head,.console-foot{display:flex;justify-content:space-between;gap:12px;font:8px var(--mono);letter-spacing:.12em;color:#91a08d}
+.console-head>span:first-child{color:#d9e5d5}
+.console-radar{position:relative;width:174px;height:174px;margin:25px auto 20px;border-radius:50%;border:1px solid #b7ff0035;background:radial-gradient(circle,#b7ff0010 0 2%,transparent 3% 20%,#b7ff0012 21% 22%,transparent 23% 43%,#b7ff0012 44% 45%,transparent 46%),linear-gradient(90deg,transparent 49.7%,#b7ff0025 50%,transparent 50.3%),linear-gradient(transparent 49.7%,#b7ff0025 50%,transparent 50.3%);box-shadow:0 0 45px #b7ff000d,inset 0 0 35px #5b18ff14}
+.radar-ring{position:absolute;inset:12%;border:1px solid #b7ff002c;border-radius:50%}
+.radar-ring-b{inset:29%;border-color:#5b18ff55}
+.radar-sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 72%,#b7ff0030 100%);animation:radarRotate 7s linear infinite}
+.radar-core{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);background:#b7ff00;box-shadow:0 0 22px #b7ff00}
+.console-metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:15px 0;border-top:1px solid #ffffff13;border-bottom:1px solid #ffffff13}
+.console-metrics small{display:block;font:7px var(--mono);letter-spacing:.08em;color:#859184}
+.console-metrics strong{display:block;margin-top:6px;font:500 28px "Space Grotesk",sans-serif;color:#eff5eb}
+.console-link{position:relative;display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid #ffffff10;font:9px var(--mono);letter-spacing:.11em;color:#c7d2c2;transition:color .25s,padding .25s}
+.console-link:hover{color:var(--lime);padding-left:5px}
+.console-foot{padding-top:14px;font-size:7px;color:#667363}
+@keyframes radarRotate{to{transform:rotate(360deg)}}
+@keyframes consoleSweep{0%,35%{transform:translateX(-110%)}70%,100%{transform:translateX(110%)}}
+.command-dock{position:fixed;z-index:80;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border:1px solid #ffffff20;border-radius:6px;background:rgba(5,8,6,.76);backdrop-filter:blur(18px);box-shadow:0 12px 45px #0008}
+.command-dock a{padding:10px 14px;border-radius:3px;color:#9aa596;font:8px var(--mono);letter-spacing:.12em;transition:background .2s,color .2s}
+.command-dock a:hover,.command-dock a.is-active{background:#b7ff0012;color:var(--lime)}
+@media(min-width:900px){.command-dock{opacity:.82}.command-dock:hover{opacity:1}}
+@media(max-width:900px){.hero-command{grid-template-columns:1fr;gap:30px}.hero-console{justify-self:start;max-width:520px}.hero{min-height:auto;padding-top:110px;padding-bottom:55px}.hero-meta{margin-top:45px}}
+@media(max-width:650px){.command-dock{bottom:10px;width:calc(100% - 20px);justify-content:space-around}.command-dock a{flex:1;text-align:center;padding:11px 6px;font-size:7px}.hero-console{padding:15px}.console-radar{width:145px;height:145px}}
+@media(prefers-reduced-motion:reduce){.radar-sweep,.hero-console:before{animation:none}}

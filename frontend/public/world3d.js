@@ -218,7 +218,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   panel.addEventListener("lostpointercapture", () => finishDrag());
   panel.addEventListener("keydown", event => {
     const step = event.shiftKey ? 0.24 : 0.12;
-    if (event.key === "ArrowLeft") targetRotation.y -= step;
+    if (event.key === "Home") { targetRotation.x = 0; targetRotation.y = 0; }
+    else if (event.key === "ArrowLeft") targetRotation.y -= step;
     else if (event.key === "ArrowRight") targetRotation.y += step;
     else if (event.key === "ArrowUp") targetRotation.x = Math.max(-0.62, targetRotation.x - step);
     else if (event.key === "ArrowDown") targetRotation.x = Math.min(0.62, targetRotation.x + step);
@@ -254,20 +255,6 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   resize();
   start();
 
-  async function syncTelemetry() {
-    try {
-      const base = window.PSYCHOMODS_API_BASE || "";
-      const response = await fetch(base + "/api/world/telemetry", {credentials:"omit"});
-      if (!response.ok) throw new Error("telemetry unavailable");
-      const data = await response.json();
-      if (telemetry) telemetry.textContent =
-        "24H / " + data.captures + " CAPTURES · " +
-        data.active_operators + " ACTIVE OPERATORS · " +
-        data.published_missions + " MISSIONS";
-    } catch {
-      if (telemetry) telemetry.textContent = "WORLD ENGINE / STANDBY";
-    }
-  }
-  syncTelemetry();
-  window.setInterval(syncTelemetry, 60000);
+  // Live sector telemetry is owned by /live-map.js to avoid competing refresh loops.
+
 })();
