@@ -715,6 +715,8 @@ def challenges(
             "difficulty": c.difficulty,
             "points": c.points,
             "description": c.description,
+            "tags": (setting_json(db, f"challenge_meta_{c.id}", {}) or {}).get("tags", []),
+            "hints_available": len((setting_json(db, f"challenge_meta_{c.id}", {}) or {}).get("hints", [])),
             "solved": c.id in solved,
         }
         for c in rows
@@ -780,11 +782,22 @@ def submit(
             "Incorrect flag",
         )
 
+    meta = setting_json(db, f"challenge_meta_{challenge.id}", {}) or {}
+    hint_prefix = f"hint_{user.id}_{challenge.id}_"
+    unlocked_hints = db.scalars(
+        select(Setting).where(Setting.key.like(hint_prefix + "%"))
+    ).all()
+    penalty = sum(
+        int(json.loads(item.value).get("penalty", 0))
+        for item in unlocked_hints
+    )
+    awarded_points = max(0, challenge.points - penalty)
+
     db.add(
         Solve(
             user_id=user.id,
             challenge_id=challenge.id,
-            points_awarded=challenge.points,
+            points_awarded=awarded_points,
         )
     )
 
@@ -817,7 +830,8 @@ def submit(
 
     return {
         "correct": True,
-        "points": challenge.points,
+        "points": awarded_points,
+        "hint_penalty": penalty,
         "message": "Flag captured",
     }
 
@@ -1134,6 +1148,8 @@ def admin_challenges(
             "difficulty": c.difficulty,
             "points": c.points,
             "description": c.description,
+            "tags": (setting_json(db, f"challenge_meta_{c.id}", {}) or {}).get("tags", []),
+            "hints": (setting_json(db, f"challenge_meta_{c.id}", {}) or {}).get("hints", []),
             "published": c.published,
             "solve_count": db.scalar(
                 select(func.count(Solve.id)).where(
@@ -1268,6 +1284,79 @@ def update_challenge(
     return {
         "message": "Challenge updated",
     }
+
+
+# --------------------------------------------------
+# CHALLENGE TAGS AND HINTS
+# --------------------------------------------------
+
+@app.put("/api/admin/challenges/{challenge_id}/metadata")
+def update_challenge_metadata(
+    challenge_id: int,
+    data: SettingIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: User = Depends(role_dep(*CONTENT_ROLES)),
+):
+    challenge = db.get(Challenge, challenge_id)
+    if not challenge:
+        raise HTTPException(404, "Challenge not found")
+    value = data.value
+    if not isinstance(value, dict) or set(value) - {"tags", "hints"}:
+        raise HTTPException(400, "Metadata must contain only tags and hints")
+    tags = value.get("tags", [])
+    hints = value.get("hints", [])
+    if not isinstance(tags, list) or len(tags) > 20 or any(not isinstance(tag, str) or not 1 <= len(tag.strip()) <= 32 for tag in tags):
+        raise HTTPException(400, "Tags must be up to 20 strings of 1-32 characters")
+    if not isinstance(hints, list) or len(hints) > 10:
+        raise HTTPException(400, "A challenge can have up to 10 hints")
+    clean_hints = []
+    for hint in hints:
+        if not isinstance(hint, dict) or not isinstance(hint.get("text"), str):
+            raise HTTPException(400, "Each hint needs text and an optional penalty")
+        text_value = hint["text"].strip()
+        try:
+            penalty_value = int(hint.get("penalty", 0))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Hint penalties must be whole numbers")
+        if not 3 <= len(text_value) <= 1000 or not 0 <= penalty_value <= 10000:
+            raise HTTPException(400, "Hint text must be 3-1000 characters and penalty 0-10000")
+        clean_hints.append({"text": text_value, "penalty": penalty_value})
+    key = f"challenge_meta_{challenge.id}"
+    item = db.get(Setting, key)
+    if not item:
+        item = Setting(key=key, value="{}")
+        db.add(item)
+    item.value = json.dumps({"tags": list(dict.fromkeys(tag.strip() for tag in tags)), "hints": clean_hints})
+    db.commit()
+    audit(db, actor, "challenge.metadata_updated", challenge.slug, request)
+    return {"message": "Challenge tags and hints saved"}
+
+
+@app.post("/api/challenges/{challenge_id}/hints/{hint_index}/unlock")
+def unlock_challenge_hint(
+    challenge_id: int,
+    hint_index: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(user_dep),
+):
+    challenge = db.get(Challenge, challenge_id)
+    if not challenge or not challenge.published:
+        raise HTTPException(404, "Challenge not found")
+    meta = setting_json(db, f"challenge_meta_{challenge.id}", {}) or {}
+    hints = meta.get("hints", [])
+    if hint_index < 0 or hint_index >= len(hints):
+        raise HTTPException(404, "Hint not found")
+    hint = hints[hint_index]
+    key = f"hint_{user.id}_{challenge.id}_{hint_index}"
+    unlocked = db.get(Setting, key)
+    if not unlocked:
+        unlocked = Setting(key=key, value=json.dumps({"penalty": int(hint.get("penalty", 0))}))
+        db.add(unlocked)
+        db.commit()
+        audit(db, user, "challenge.hint_unlocked", challenge.slug, request)
+    return {"hint": hint["text"], "penalty": int(hint.get("penalty", 0)), "unlocked": True}
 
 
 # --------------------------------------------------
