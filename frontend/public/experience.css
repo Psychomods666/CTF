@@ -1,0 +1,151 @@
+/* PSYCHOMODS CTF — cinematic interface refresh
+   Additive presentation layer. Existing application IDs and component contracts remain unchanged. */
+:root{
+  --xp-ink:#050605;--xp-glass:rgba(12,17,13,.76);--xp-line:rgba(183,255,0,.17);
+  --xp-soft:#a7b1a4;--xp-ease:cubic-bezier(.16,1,.3,1);
+}
+html{scroll-padding-top:96px}
+body{background:
+  radial-gradient(ellipse at 78% 9%,rgba(91,24,255,.12),transparent 34%),
+  radial-gradient(ellipse at 8% 34%,rgba(183,255,0,.055),transparent 31%),#050605}
+body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.24;background-image:linear-gradient(rgba(183,255,0,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(183,255,0,.035) 1px,transparent 1px);background-size:72px 72px;mask-image:linear-gradient(to bottom,#000,transparent 88%)}
+#experienceProgress{position:fixed;z-index:1000;left:0;top:0;width:100%;height:2px;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#5b18ff,#b7ff00);box-shadow:0 0 14px #b7ff0080;pointer-events:none}
+.topbar{height:78px;padding:0 clamp(20px,5vw,84px);background:rgba(5,6,5,.78);border-bottom:1px solid rgba(255,255,255,.075);box-shadow:0 12px 40px #0004;transition:background .4s,border-color .4s}
+.topbar:after{content:"";position:absolute;bottom:-1px;left:5%;width:18%;height:1px;background:linear-gradient(90deg,transparent,#b7ff00,transparent);opacity:.65}
+.brand{gap:11px;font-size:13px;letter-spacing:.14em}
+.brand-logo{width:32px;height:32px}
+.brand small{letter-spacing:.18em;border-radius:2px;padding:4px 6px}
+nav{gap:clamp(16px,2.5vw,36px);font-size:10px}
+nav a{position:relative;padding:12px 0;transition:color .25s}
+nav a:after{content:"";position:absolute;left:0;right:100%;bottom:4px;height:1px;background:var(--lime);transition:right .35s var(--xp-ease)}
+nav a:hover:after,nav a.is-current:after{right:0}
+nav a.is-current{color:var(--lime)}
+.top-actions{gap:7px}
+.top-actions .btn{border-radius:3px;padding:11px 14px;font-size:9px}
+.top-actions .btn.primary{box-shadow:0 0 22px #b7ff001c}
+.hero{min-height:min(790px,calc(100svh - 78px));padding:clamp(100px,13vh,160px) clamp(24px,10vw,160px) 74px;display:flex;flex-direction:column;justify-content:center;isolation:isolate;overflow:hidden}
+.hero:before{content:"";position:absolute;z-index:-1;width:min(53vw,760px);aspect-ratio:1;right:-4%;top:7%;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(183,255,0,.075),rgba(91,24,255,.055) 28%,transparent 67%);filter:blur(5px);animation:xpNebula 12s ease-in-out infinite alternate}
+.hero:after{content:"";position:absolute;z-index:-1;right:8%;top:17%;width:min(36vw,490px);aspect-ratio:1;border:1px solid rgba(183,255,0,.12);border-radius:50%;box-shadow:inset 0 0 65px #5b18ff0b,0 0 90px #5b18ff0b;mask-image:linear-gradient(135deg,#000 10%,transparent 78%);animation:xpOrbit 36s linear infinite}
+.hero .eyebrow{font-size:10px;letter-spacing:.22em}
+.hero .line{width:clamp(25px,4vw,66px)}
+.hero h1{position:relative;z-index:1;font-size:clamp(62px,10.2vw,150px);line-height:.82;letter-spacing:-.09em;margin:38px 0 30px;max-width:1000px;text-wrap:balance;text-shadow:0 10px 70px #000}
+.hero h1 .outline{-webkit-text-stroke:1px rgba(242,242,238,.72);text-shadow:0 0 35px rgba(183,255,0,.06)}
+.hero>p{max-width:490px;font-size:clamp(14px,1.35vw,18px);line-height:1.8;color:#aeb7aa}
+.hero-actions{gap:13px;margin-top:35px}
+.hero-actions .btn{min-height:54px;padding:0 24px;display:inline-flex;align-items:center;justify-content:center;gap:18px;border-radius:3px}
+.hero-actions .btn.primary{box-shadow:0 8px 36px #b7ff0018}
+.hero-actions .btn.ghost{border-color:#ffffff24;background:rgba(255,255,255,.025);backdrop-filter:blur(10px)}
+.hero-meta{margin-top:clamp(55px,9vh,110px);gap:clamp(16px,3vw,44px);color:#7c8878}
+.hero-meta span{position:relative}
+.hero-meta span:not(:last-child):after{content:"";position:absolute;right:calc(clamp(16px,3vw,44px) / -2);top:50%;width:3px;height:3px;border-radius:50%;background:var(--lime);opacity:.7}
+.world-panel{margin:0 clamp(16px,5vw,76px) 110px;min-height:470px;border:1px solid rgba(183,255,0,.2);border-radius:5px;background:linear-gradient(135deg,rgba(12,18,13,.94),rgba(5,8,7,.9) 62%,rgba(15,9,27,.85));box-shadow:0 35px 110px #0008,inset 0 1px #ffffff08}
+.world-panel:before{background-size:auto,56px 56px,56px 56px;opacity:.85}
+.world-panel:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 20%,#b7ff0008 48%,transparent 72%);transform:translateX(-100%);animation:xpScan 10s ease-in-out infinite}
+.world-label,.world-foot{padding:20px 25px;font-size:9px;letter-spacing:.16em}
+.world-label span:first-child,.world-foot span:first-child{color:#d6e0d1}
+.world-caption{left:28px;bottom:30px;gap:9px}
+.world-caption strong{font-size:clamp(19px,2vw,27px);letter-spacing:.16em}
+.world-caption span{font-size:9px;letter-spacing:.06em}
+.world-nodes button{border-radius:3px;backdrop-filter:blur(12px);letter-spacing:.12em}
+.world-nodes button:hover{transform:translate(-50%,-50%) scale(1.08)}
+.section{padding:42px clamp(18px,6vw,92px) 112px}
+.section-head{position:relative;align-items:end;gap:24px;padding-bottom:24px;border-bottom-color:rgba(255,255,255,.11)}
+.section-head .eyebrow{font-size:9px;letter-spacing:.2em}
+.section h2,.footer-cta h2{font-size:clamp(38px,5.6vw,76px);letter-spacing:-.075em}
+.section-head>.muted{padding-bottom:9px;letter-spacing:.12em}
+.filters,.admin-tabs{gap:8px;margin:26px 0}
+.filter{border-radius:3px;padding:11px 16px;background:rgba(255,255,255,.025);border-color:#ffffff18;transition:all .3s var(--xp-ease)}
+.filter.active,.filter:hover{background:#b7ff000c;box-shadow:0 0 22px #b7ff000d}
+.challenge-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;perspective:1200px}
+.challenge-card{position:relative;isolation:isolate;overflow:hidden;min-height:250px;padding:25px;border-radius:4px;background:linear-gradient(145deg,rgba(17,23,18,.94),rgba(7,10,8,.98));border-color:rgba(255,255,255,.1);box-shadow:0 16px 44px #0003}
+.challenge-card:before{content:"";position:absolute;z-index:-1;inset:0;opacity:0;background:radial-gradient(360px circle at var(--card-x,50%) var(--card-y,50%),rgba(183,255,0,.12),transparent 58%);transition:opacity .4s}
+.challenge-card:after{content:"";position:absolute;top:0;left:24px;right:24px;height:1px;background:linear-gradient(90deg,transparent,#b7ff0077,transparent);opacity:.5}
+.challenge-card:hover{transform:translateY(-7px);border-color:#b7ff0066;box-shadow:0 28px 65px #0008,0 0 35px #b7ff000d}
+.challenge-card:hover:before{opacity:1}
+.card-top{letter-spacing:.13em}
+.challenge-card h3{font-size:clamp(20px,2vw,25px);letter-spacing:-.045em;margin:31px 0 10px}
+.challenge-card p{font-size:12px;line-height:1.75;color:#9ba59a}
+.card-bottom{padding-top:15px;border-top:1px solid #ffffff12}
+.rankings{position:relative;background:linear-gradient(180deg,rgba(9,12,9,.92),rgba(5,6,5,.96));border-top:1px solid #ffffff0b;border-bottom:1px solid #ffffff0b}
+.leaderboard{border:1px solid rgba(255,255,255,.1);border-radius:4px;overflow:hidden;background:rgba(7,10,8,.65)}
+.rank-row{padding:20px 24px;border-bottom-color:#ffffff10;transition:background .3s,transform .3s}
+.rank-row:hover{background:#b7ff0008}
+.rank-row.top-three{background:linear-gradient(90deg,#b7ff0014,transparent 78%)}
+.stat,.panel{border-radius:4px;background:linear-gradient(145deg,rgba(16,22,17,.94),rgba(8,11,9,.98));border-color:rgba(255,255,255,.1);box-shadow:0 16px 45px #0002}
+.stat{padding:25px}
+.stat strong{font-size:clamp(28px,3vw,39px);letter-spacing:-.06em}
+.panel{padding:25px}
+.admin-section{background:rgba(7,10,8,.9)}
+.admin-tabs{padding-bottom:15px;border-bottom:1px solid #ffffff12}
+.admin-content{gap:18px}
+.admin-form input,.admin-form select,.admin-form textarea,.modal input{border-radius:3px;background:rgba(3,5,4,.8);border-color:#ffffff20;padding:13px 14px}
+.admin-form input:focus,.admin-form textarea:focus,.modal input:focus{box-shadow:0 0 0 3px #b7ff0010}
+.btn{border-radius:3px}
+.btn.primary{box-shadow:0 8px 30px #b7ff0018}
+.btn.ghost{border-color:#ffffff20}
+.btn:hover{box-shadow:0 8px 28px #b7ff0012}
+.modal{background:rgba(1,3,2,.82)}
+.modal-card{border-radius:5px;background:linear-gradient(145deg,#111812,#070907);border-color:#b7ff0040;box-shadow:0 35px 100px #000b,0 0 55px #5b18ff14}
+.modal-card h2{letter-spacing:-.06em}
+.footer-cta{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 110%,#5b18ff24,transparent 58%),linear-gradient(180deg,transparent,#080b08)}
+.footer-cta:before{content:"";position:absolute;left:50%;top:0;width:min(65vw,800px);height:1px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#b7ff0066,transparent)}
+.footer-cta h2{font-size:clamp(48px,8vw,100px)}
+footer{background:#040504;border-top-color:#ffffff12;padding:28px clamp(18px,6vw,92px);letter-spacing:.13em}
+#operatorDashboard,#accountSettings,#missions,#rankings,#admin,#about{scroll-margin-top:105px}
+@keyframes xpNebula{from{transform:translate3d(-2%,1%,0) scale(.94);opacity:.65}to{transform:translate3d(3%,-2%,0) scale(1.08);opacity:1}}
+@keyframes xpOrbit{to{transform:rotate(360deg)}}
+@keyframes xpScan{0%,35%{transform:translateX(-110%)}65%,100%{transform:translateX(110%)}}
+@media(max-width:900px){
+ .hero{padding-left:7vw;padding-right:7vw}
+ .hero:after{right:-12%;top:20%;width:55vw;opacity:.6}
+ .world-panel{min-height:420px}
+ .challenge-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:650px){
+ .topbar{height:auto;min-height:66px;padding:10px 4vw;gap:10px}
+ .topbar .brand{font-size:11px}
+ .brand-logo{width:27px;height:27px}
+ .top-actions{width:auto;max-width:64%;margin-left:auto;justify-content:flex-end}
+ .top-actions .btn{padding:9px 10px;font-size:8px}
+ nav{display:none}
+ .hero{min-height:620px;min-height:calc(88svh - 65px);padding:92px 6vw 54px}
+ .hero:before{width:95vw;right:-45%;top:14%}
+ .hero:after{width:70vw;right:-30%;top:20%}
+ .hero .eyebrow{font-size:8px;letter-spacing:.12em;flex-wrap:wrap}
+ .hero h1{font-size:clamp(53px,15.6vw,82px);margin:30px 0 22px}
+ .hero>p{font-size:14px;max-width:310px}
+ .hero-actions{gap:9px}
+ .hero-actions .btn{min-height:50px;width:100%;font-size:9px}
+ .hero-meta{margin-top:56px;gap:12px 20px;font-size:8px}
+ .hero-meta span:not(:last-child):after{right:-12px}
+ .world-panel{margin:0 4vw 75px;min-height:390px;border-radius:3px}
+ .world-label,.world-foot{padding:14px 13px;font-size:7px;letter-spacing:.08em;gap:8px}
+ .world-label{align-items:center}
+ .world-caption{left:14px;bottom:22px;max-width:85%}
+ .world-caption strong{font-size:17px}
+ .world-caption span{font-size:8px;line-height:1.6}
+ .world-nodes{inset:65px 2% 68px}
+ .world-nodes button{font-size:7px;padding:8px 9px;letter-spacing:.05em}
+ .section{padding:32px 5vw 78px}
+ .section h2{font-size:clamp(36px,10vw,54px)}
+ .section-head{align-items:flex-start;flex-direction:column;gap:10px}
+ .section-head>.muted{padding:0}
+ .filters,.admin-tabs{gap:6px}
+ .filter{padding:9px 11px;font-size:8px}
+ .challenge-grid{grid-template-columns:1fr;gap:12px}
+ .challenge-card{min-height:215px;padding:21px}
+ .challenge-card h3{margin-top:22px}
+ .rank-row{padding:15px 12px}
+ .stats{gap:9px}
+ .stat{padding:16px}
+ .stat strong{font-size:27px}
+ .panel{padding:18px}
+ .footer-cta{padding:82px 6vw}
+ footer{padding:23px 5vw}
+}
+@media(hover:none){.challenge-card:hover{transform:none}.challenge-card:before{display:none}}
+@media(prefers-reduced-motion:reduce){
+ body:before,.hero:before,.hero:after,.world-panel:after{animation:none!important}
+ .challenge-card,.btn,.filter,.topbar,nav a{transition:none!important}
+ #experienceProgress{display:none}
+}
