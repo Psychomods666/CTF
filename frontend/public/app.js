@@ -92,6 +92,7 @@ function modal(mode) {
 
   $("#authSubmit").textContent =
     mode === "login" ? "LOGIN" : "CREATE ACCOUNT";
+  $("#verifyResend").classList.toggle("hidden", mode !== "login");
 }
 
 // AUTH MODAL BUTTONS
@@ -136,7 +137,7 @@ $("#authForm").onsubmit = async e => {
         })
       });
 
-      toast("Account created successfully. Please log in.");
+      toast("Account created. Check your email to verify your account.");
 
       e.target.reset();
       modal("login");
@@ -155,6 +156,18 @@ $("#authForm").onsubmit = async e => {
   } finally {
     $("#authSubmit").disabled = false;
   }
+};
+
+// RESEND EMAIL VERIFICATION
+$("#verifyResend").onclick = async () => {
+  const identity = $("#authForm [name=identity]").value.trim();
+  if (!identity) { $("#modalError").textContent = "Enter your email or username first."; return; }
+  $("#verifyResend").disabled = true;
+  try {
+    const result = await api("/auth/verification/resend", {method:"POST", body:JSON.stringify({identity})});
+    $("#modalError").textContent = result.message;
+  } catch (error) { $("#modalError").textContent = error.message; }
+  finally { $("#verifyResend").disabled = false; }
 };
 
 // LOGOUT
