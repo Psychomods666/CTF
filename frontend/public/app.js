@@ -9,6 +9,7 @@ const PREVIEW_API_BY_HOST = {
     "https://backend-git-upgrade-psychomo-e58e6f-ashwinjm2005-4318s-projects.vercel.app"
 };
 const API_BASE = PREVIEW_API_BY_HOST[location.hostname] || "https://backend-pi-dun-74.vercel.app";
+window.PSYCHOMODS_API_BASE = API_BASE;
 
 let me = null;
 let authMode = "login";
