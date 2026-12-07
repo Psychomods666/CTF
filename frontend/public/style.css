@@ -82,3 +82,9 @@ html[data-environment="data-core"] .world-nodes:before{background:linear-gradien
   .top-actions .btn{padding:9px 10px;font-size:9px;white-space:nowrap}
   #operatorDashboard,#accountSettings{scroll-margin-top:125px}
 }
+
+/* Interactive 3D world navigation */
+.world-panel{touch-action:pan-y}
+.world-panel:focus-visible{outline:2px solid var(--lime);outline-offset:4px}
+.world-panel.is-dragging{cursor:grabbing;user-select:none}
+@media(pointer:fine){.world-panel{cursor:grab}.world-panel button{cursor:pointer}}
