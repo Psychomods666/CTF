@@ -699,7 +699,7 @@ def leaderboard(
         )
         .group_by(User.id)
         .order_by(
-            func.sum(Solve.points_awarded).desc(),
+            func.coalesce(func.sum(Solve.points_awarded), 0).desc(),
             func.count(Solve.id).desc(),
             User.username.asc(),
         )
