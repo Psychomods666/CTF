@@ -197,6 +197,27 @@ def bootstrap():
                 "registration_open": True,
                 "maintenance_mode": False,
             },
+            "competition": {
+                "title": "GLOBAL COMPETITION",
+                "season": "SEASON 01",
+                "subtitle": "TOP OPERATORS",
+                "description": "The operators leading the arena.",
+                "status": "live",
+                "starts_at": "",
+                "ends_at": "",
+                "max_operators": 20,
+                "leaderboard_visible": True,
+                "show_scores": True,
+                "show_solves": True,
+                "highlight_top_three": True,
+            },
+            "interface": {
+                "motion_intensity": 75,
+                "glow_intensity": 45,
+                "density": "comfortable",
+                "boot_intro": True,
+                "particles": True,
+            },
         }
 
         for key, value in defaults.items():
@@ -483,7 +504,7 @@ def public_config(
 ):
     return {
         key: setting_json(db, key, {})
-        for key in ("brand", "world", "site")
+        for key in ("brand", "world", "site", "competition", "interface")
     }
 
 
@@ -614,6 +635,10 @@ def submit(
 def leaderboard(
     db: Session = Depends(get_db),
 ):
+    competition = setting_json(db, "competition", {})
+    if competition.get("leaderboard_visible") is False:
+        return []
+
     rows = db.execute(
         select(
             User.username,
@@ -633,8 +658,11 @@ def leaderboard(
         )
         .group_by(User.id)
         .order_by(
-            func.sum(Solve.points_awarded).desc()
+            func.sum(Solve.points_awarded).desc(),
+            func.count(Solve.id).desc(),
+            User.username.asc(),
         )
+        .limit(max(3, min(100, int(competition.get("max_operators", 20)))))
     ).all()
 
     return [
@@ -738,6 +766,36 @@ def update_user(
     return {
         "message": "User updated",
     }
+
+
+@app.delete("/api/admin/users/{user_id}")
+def delete_user(
+    user_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: User = Depends(role_dep(*SUPER_ROLES)),
+):
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(404, "User not found")
+    if target.id == actor.id:
+        raise HTTPException(403, "You cannot delete the account currently in use")
+    if target.role == "super_admin":
+        raise HTTPException(403, "The Super Admin account is protected")
+
+    username = target.username
+    # Preserve the audit trail while detaching historical events from the deleted account.
+    db.query(AuditLog).filter(AuditLog.actor_id == target.id).update(
+        {AuditLog.actor_id: None},
+        synchronize_session=False,
+    )
+    db.query(Solve).filter(Solve.user_id == target.id).delete(
+        synchronize_session=False,
+    )
+    db.delete(target)
+    db.flush()
+    audit(db, actor, "user.deleted", username, request)
+    return {"message": "User permanently deleted; solve records removed and audit history retained."}
 
 
 # --------------------------------------------------
@@ -964,7 +1022,7 @@ def put_setting(
         role_dep("super_admin", "admin")
     ),
 ):
-    if key not in ("brand", "world", "site"):
+    if key not in ("brand", "world", "site", "competition", "interface"):
         raise HTTPException(
             400,
             "Unsupported setting group",
@@ -995,6 +1053,15 @@ def put_setting(
         "site": {
             "registration_open",
             "maintenance_mode",
+        },
+        "competition": {
+            "title", "season", "subtitle", "description", "status",
+            "starts_at", "ends_at", "max_operators", "leaderboard_visible",
+            "show_scores", "show_solves", "highlight_top_three",
+        },
+        "interface": {
+            "motion_intensity", "glow_intensity", "density",
+            "boot_intro", "particles",
         },
     }[key]
 
@@ -1027,6 +1094,22 @@ def put_setting(
                 400,
                 "Brand name must be 2-50 characters",
             )
+
+    if key == "competition":
+        if value.get("status", "live") not in ("upcoming", "live", "paused", "completed"):
+            raise HTTPException(400, "Invalid competition status")
+        if "max_operators" in value and not 3 <= int(value["max_operators"]) <= 100:
+            raise HTTPException(400, "Top Operators must be between 3 and 100")
+        for field in ("title", "season", "subtitle"):
+            if field in value and not 2 <= len(str(value[field]).strip()) <= 80:
+                raise HTTPException(400, f"{field} must be 2-80 characters")
+    if key == "interface":
+        if "motion_intensity" in value and not 0 <= int(value["motion_intensity"]) <= 100:
+            raise HTTPException(400, "Motion intensity must be 0-100")
+        if "glow_intensity" in value and not 0 <= int(value["glow_intensity"]) <= 100:
+            raise HTTPException(400, "Glow intensity must be 0-100")
+        if value.get("density", "comfortable") not in ("comfortable", "compact"):
+            raise HTTPException(400, "Invalid interface density")
 
     item = db.get(Setting, key)
 
