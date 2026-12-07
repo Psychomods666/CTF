@@ -88,3 +88,7 @@ body:not(.motion-off) .boot-logo-wrap{animation-duration:var(--motion-logo-durat
 body.ui-particles-off .noise{display:none!important}
 
 body.logo-hidden .brand-logo,body.logo-hidden .boot-logo-wrap{display:none!important}
+
+.leaderboard .rank-row{grid-template-columns:var(--leaderboard-columns,70px minmax(0,1fr) 100px 90px)}
+.leaderboard .rank-row.top-three{background:linear-gradient(90deg,#b7ff0010,transparent 70%);color:#e8f4dc}
+.leaderboard .rank-row.top-three:first-of-type{border-left:2px solid var(--lime)}
