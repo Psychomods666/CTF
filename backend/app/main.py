@@ -329,11 +329,13 @@ def competition_state(db):
     except ValueError:
         start = end = None
     now = datetime.now(timezone.utc)
-    if status != "paused":
+    if status in ("live", "upcoming"):
         if start and now < start:
             status = "upcoming"
         elif end and now > end:
             status = "completed"
+        else:
+            status = "live"
     return config, status, start, end
 
 
