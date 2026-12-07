@@ -412,6 +412,31 @@ def competition_state(db):
 
 
 # --------------------------------------------------
+# PRIVACY-SAFE WORLD TELEMETRY
+# --------------------------------------------------
+
+@app.get("/api/world/telemetry")
+def world_telemetry(db: Session = Depends(get_db)):
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    captures = db.scalar(
+        select(func.count(Solve.id)).where(Solve.solved_at >= since)
+    ) or 0
+    active_operators = db.scalar(
+        select(func.count(func.distinct(Solve.user_id))).where(Solve.solved_at >= since)
+    ) or 0
+    published = db.scalar(
+        select(func.count(Challenge.id)).where(Challenge.published == True)
+    ) or 0
+    return {
+        "window": "24h",
+        "captures": int(captures),
+        "active_operators": int(active_operators),
+        "published_missions": int(published),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+# --------------------------------------------------
 # HEALTH
 # --------------------------------------------------
 
