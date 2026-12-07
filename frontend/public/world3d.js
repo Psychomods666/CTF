@@ -9,6 +9,10 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let renderer, scene, camera, core, raf = 0, active = false;
   const clock = new THREE.Clock();
+  // User-controlled orientation is layered over the idle cinematic rotation.
+  const targetRotation = { x: 0, y: 0 };
+  let drag = null;
+  let pointerCaptured = false;
 
   try {
     renderer = new THREE.WebGLRenderer({
@@ -156,8 +160,10 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
     const elapsed = clock.getElapsedTime();
     const speed = Number(getComputedStyle(document.documentElement).getPropertyValue("--world-camera-speed")) || 1;
     const intensity = Number(getComputedStyle(document.documentElement).getPropertyValue("--motion-intensity")) || 0.75;
-    world.rotation.y = elapsed * 0.055 * speed * intensity;
-    world.rotation.x = Math.sin(elapsed * 0.16) * 0.055 * intensity;
+    const idleYaw = elapsed * 0.055 * speed * intensity;
+    const idlePitch = Math.sin(elapsed * 0.16) * 0.055 * intensity;
+    world.rotation.y += (idleYaw + targetRotation.y - world.rotation.y) * 0.085;
+    world.rotation.x += (idlePitch + targetRotation.x - world.rotation.x) * 0.085;
     core.rotation.y = -elapsed * 0.09 * speed * intensity;
     core.rotation.x = Math.sin(elapsed * 0.21) * 0.08 * intensity;
     nodes.forEach((node, index) => {
@@ -166,6 +172,61 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
     stars.rotation.y = elapsed * 0.003 * intensity;
     render();
   }
+
+  // Drag the world to orbit it. Vertical page scrolling remains available on touch screens.
+  panel.tabIndex = 0;
+  panel.setAttribute("aria-label", "Interactive 3D cyber world. Drag horizontally or use the arrow keys to rotate.");
+  panel.style.touchAction = "pan-y";
+  panel.addEventListener("pointerdown", event => {
+    if (event.target.closest("button, a, input, textarea, select")) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, active: event.pointerType === "mouse" };
+    pointerCaptured = false;
+    if (drag.active) {
+      try { panel.setPointerCapture(event.pointerId); pointerCaptured = true; } catch {}
+      panel.classList.add("is-dragging");
+    }
+  });
+  panel.addEventListener("pointermove", event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.active) {
+      if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.15) { drag = null; return; }
+      drag.active = true;
+      try { panel.setPointerCapture(event.pointerId); pointerCaptured = true; } catch {}
+      panel.classList.add("is-dragging");
+    }
+    targetRotation.y += dx * 0.006;
+    targetRotation.x = Math.max(-0.62, Math.min(0.62, targetRotation.x + dy * 0.003));
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
+  const finishDrag = event => {
+    if (!drag || (event && drag.id !== event.pointerId)) return;
+    if (pointerCaptured && event) {
+      try { panel.releasePointerCapture(event.pointerId); } catch {}
+    }
+    drag = null;
+    pointerCaptured = false;
+    panel.classList.remove("is-dragging");
+  };
+  panel.addEventListener("pointerup", finishDrag);
+  panel.addEventListener("pointercancel", finishDrag);
+  panel.addEventListener("lostpointercapture", () => finishDrag());
+  panel.addEventListener("keydown", event => {
+    const step = event.shiftKey ? 0.24 : 0.12;
+    if (event.key === "ArrowLeft") targetRotation.y -= step;
+    else if (event.key === "ArrowRight") targetRotation.y += step;
+    else if (event.key === "ArrowUp") targetRotation.x = Math.max(-0.62, targetRotation.x - step);
+    else if (event.key === "ArrowDown") targetRotation.x = Math.min(0.62, targetRotation.x + step);
+    else return;
+    event.preventDefault();
+    if (!reduced && !document.body.classList.contains("motion-off")) start();
+    else render();
+  });
 
   function start() {
     if (reduced || document.body.classList.contains("motion-off") || document.hidden || active) {
