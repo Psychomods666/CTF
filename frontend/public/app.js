@@ -434,155 +434,168 @@ async function loadAdmin() {
 
     // CHALLENGES
     else if (adminTab === "challenges") {
+      const rows = await api("/admin/challenges");
+
       box.innerHTML = `
         <div class="panel">
-          <h3>Create challenge</h3>
-
-          <form id="challengeForm" class="admin-form">
-
-            <label>
-              SLUG
-              <input name="slug"
-                pattern="[a-z0-9-]+"
-                required>
-            </label>
-
-            <label>
-              TITLE
-              <input name="title" required>
-            </label>
-
-            <label>
-              CATEGORY
-              <input name="category"
-                placeholder="Web, Crypto, Forensics..."
-                required>
-            </label>
-
-            <label>
-              DIFFICULTY
-              <select name="difficulty">
-                <option>easy</option>
-                <option>medium</option>
-                <option>hard</option>
-                <option>insane</option>
-              </select>
-            </label>
-
-            <label>
-              POINTS
-              <input name="points"
-                type="number"
-                min="1"
-                max="10000"
-                value="100">
-            </label>
-
-            <label>
-              FLAG
-              <input name="flag"
-                required
-                placeholder="FLAG{...}">
-            </label>
-
-            <label class="span2">
-              DESCRIPTION
-              <textarea name="description" required></textarea>
-            </label>
-
-            <label>
-              <input type="checkbox" name="published">
-              PUBLISH IMMEDIATELY
-            </label>
-
-            <button class="btn primary">
-              CREATE CHALLENGE
-            </button>
-
-          </form>
+          <div class="admin-panel-head">
+            <div><h3>Challenge control</h3><p class="muted">Create, edit, publish, unpublish or restore missions. Archived challenges keep their solve history.</p></div>
+            <button class="btn primary" id="newChallenge">+ NEW CHALLENGE</button>
+          </div>
+          <div id="challengeEditor"></div>
         </div>
-
         <div class="panel">
-          <h3>Existing challenges</h3>
-          <div id="adminChallengeList"></div>
+          <h3>Challenge inventory <span class="muted">/${rows.length}</span></h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>MISSION</th><th>TYPE</th><th>POINTS</th><th>SOLVES</th><th>STATUS</th><th>ACTIONS</th></tr></thead>
+              <tbody>
+                ${rows.map(c => `
+                  <tr>
+                    <td><b>${esc(c.title)}</b><small class="muted block">${esc(c.slug)}</small></td>
+                    <td>${esc(c.category)} / ${esc(c.difficulty)}</td>
+                    <td>${c.points} XP</td>
+                    <td>${c.solve_count}</td>
+                    <td>${c.published ? "PUBLISHED" : "UNPUBLISHED"}</td>
+                    <td class="action-cell">
+                      <button class="filter" data-edit-challenge="${c.id}">EDIT</button>
+                      <button class="filter" data-toggle-challenge="${c.id}" data-published="${c.published ? "1" : "0"}">${c.published ? "ARCHIVE" : "PUBLISH"}</button>
+                    </td>
+                  </tr>
+                `).join("") || '<tr><td colspan="6">No challenges created yet.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
         </div>
       `;
 
-      $("#challengeForm").onsubmit = async e => {
-        e.preventDefault();
-
-        const f = new FormData(e.target);
-
-        try {
-          await api("/admin/challenges", {
-            method: "POST",
-            body: JSON.stringify({
-              slug: f.get("slug"),
-              title: f.get("title"),
-              category: f.get("category"),
-              difficulty: f.get("difficulty"),
-              points: +f.get("points"),
-              flag: f.get("flag"),
-              description: f.get("description"),
-              published: f.has("published")
-            })
-          });
-
-          toast("Challenge created");
-
-          await loadChallenges();
-          await loadAdmin();
-
-        } catch (x) {
-          toast(x.message);
-        }
+      const editor = $("#challengeEditor");
+      const renderEditor = challenge => {
+        const editing = !!challenge;
+        editor.innerHTML = `
+          <form id="challengeForm" class="admin-form challenge-editor">
+            <label>SLUG<input name="slug" pattern="[a-z0-9-]+" required value="${esc(challenge?.slug || "")}"></label>
+            <label>TITLE<input name="title" required maxlength="120" value="${esc(challenge?.title || "")}"></label>
+            <label>CATEGORY<input name="category" required value="${esc(challenge?.category || "")}"></label>
+            <label>DIFFICULTY<select name="difficulty">
+              ${["easy","medium","hard","insane"].map(x => `<option ${challenge?.difficulty === x ? "selected" : ""}>${x}</option>`).join("")}
+            </select></label>
+            <label>POINTS<input name="points" type="number" min="1" max="10000" required value="${challenge?.points ?? 100}"></label>
+            <label>FLAG ${editing ? '<span class="muted">(leave blank to keep current)</span>' : ""}
+              <input name="flag" ${editing ? "" : "required"} minlength="4" placeholder="${editing ? "Unchanged if blank" : "FLAG{...}"}">
+            </label>
+            <label class="span2">DESCRIPTION<textarea name="description" minlength="5" maxlength="10000" required>${esc(challenge?.description || "")}</textarea></label>
+            <label><input type="checkbox" name="published" ${challenge?.published ? "checked" : ""}> PUBLISH</label>
+            <div class="form-actions span2">
+              <button class="btn primary">${editing ? "SAVE CHANGES" : "CREATE CHALLENGE"}</button>
+              <button class="btn ghost" type="button" id="cancelChallengeEdit">CANCEL</button>
+            </div>
+          </form>
+        `;
+        $("#cancelChallengeEdit").onclick = () => { editor.innerHTML = ""; };
+        $("#challengeForm").onsubmit = async e => {
+          e.preventDefault();
+          const f = new FormData(e.target);
+          const payload = {
+            slug: f.get("slug"), title: f.get("title"), category: f.get("category"),
+            difficulty: f.get("difficulty"), points: Number(f.get("points")),
+            description: f.get("description"), flag: f.get("flag") || null,
+            published: f.has("published")
+          };
+          try {
+            await api(editing ? `/admin/challenges/${challenge.id}` : "/admin/challenges", {
+              method: editing ? "PUT" : "POST",
+              body: JSON.stringify(payload)
+            });
+            toast(editing ? "Challenge updated" : "Challenge created");
+            await loadChallenges();
+            await loadAdmin();
+          } catch (err) { toast(err.message); }
+        };
       };
 
-      $("#adminChallengeList").innerHTML =
-        challenges.map(c => `
-          <p class="muted">
-            ${esc(c.slug)} · ${esc(c.title)} · ${c.points} XP
-          </p>
-        `).join("") || "No published challenges yet.";
+      $("#newChallenge").onclick = () => renderEditor(null);
+      box.querySelectorAll("[data-edit-challenge]").forEach(btn => {
+        btn.onclick = () => renderEditor(rows.find(c => c.id === Number(btn.dataset.editChallenge)));
+      });
+      box.querySelectorAll("[data-toggle-challenge]").forEach(btn => {
+        btn.onclick = async () => {
+          const challenge = rows.find(c => c.id === Number(btn.dataset.toggleChallenge));
+          if (!challenge) return;
+          const publish = btn.dataset.published !== "1";
+          if (!publish && !confirm("Archive this challenge? Its solve history will be preserved.")) return;
+          try {
+            if (publish) {
+              await api(`/admin/challenges/${challenge.id}`, {
+                method: "PUT",
+                body: JSON.stringify({
+                  slug: challenge.slug, title: challenge.title, category: challenge.category,
+                  difficulty: challenge.difficulty, points: challenge.points,
+                  description: challenge.description, flag: null, published: true
+                })
+              });
+            } else {
+              await api(`/admin/challenges/${challenge.id}`, {method:"DELETE"});
+            }
+            toast(publish ? "Challenge published" : "Challenge archived");
+            await loadChallenges();
+            await loadAdmin();
+          } catch (err) { toast(err.message); }
+        };
+      });
     }
 
     // USERS
     else if (adminTab === "users") {
       const rows = await api("/admin/users");
+      const canManage = me.role === "super_admin";
+      const roles = ["player","admin","ctf_manager","challenge_author","moderator","support"];
 
       box.innerHTML = `
         <div class="panel">
-          <h3>Registered accounts</h3>
-
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>USER</th>
-                <th>EMAIL</th>
-                <th>ROLE</th>
-                <th>STATUS</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              ${
-                rows.map(u => `
+          <h3>Registered operators</h3>
+          <p class="muted">Role changes and account suspension are restricted to the Super Admin.</p>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>OPERATOR</th><th>EMAIL</th><th>ROLE</th><th>VERIFICATION</th><th>STATUS</th>${canManage ? "<th>ACTION</th>" : ""}</tr></thead>
+              <tbody>
+                ${rows.map(u => `
                   <tr>
-                    <td>${esc(u.username)}</td>
+                    <td><b>${esc(u.username)}</b><small class="muted block">#${u.id}</small></td>
                     <td>${esc(u.email)}</td>
-                    <td>${esc(u.role)}</td>
-                    <td>${u.active ? "ACTIVE" : "DISABLED"}</td>
+                    <td>${canManage && u.role !== "super_admin" ? `
+                      <select data-user-role="${u.id}">
+                        ${roles.map(role => `<option value="${role}" ${u.role === role ? "selected" : ""}>${role}</option>`).join("")}
+                      </select>` : esc(u.role)}
+                    </td>
+                    <td>${u.verified ? "VERIFIED" : "UNVERIFIED"}</td>
+                    <td>${canManage && u.role !== "super_admin" ? `
+                      <label class="inline-check"><input type="checkbox" data-user-active="${u.id}" ${u.active ? "checked" : ""}> ACTIVE</label>
+                    ` : (u.active ? "ACTIVE" : "SUSPENDED")}</td>
+                    ${canManage ? `<td>${u.role !== "super_admin" ? `<button class="filter" data-save-user="${u.id}">SAVE</button>` : "PROTECTED"}</td>` : ""}
                   </tr>
-                `).join("")
-              }
-            </tbody>
-          </table>
-
-          <p class="muted">
-            Role and account status changes are reserved for Super Admin.
-          </p>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
         </div>
       `;
+
+      box.querySelectorAll("[data-save-user]").forEach(btn => {
+        btn.onclick = async () => {
+          const id = Number(btn.dataset.saveUser);
+          const role = box.querySelector(`[data-user-role="${id}"]`)?.value;
+          const active = box.querySelector(`[data-user-active="${id}"]`)?.checked;
+          if (!role || typeof active !== "boolean") return;
+          try {
+            await api(`/admin/users/${id}`, {
+              method:"PATCH", body:JSON.stringify({role,is_active:active})
+            });
+            toast("Account permissions updated");
+            await loadAdmin();
+          } catch (err) { toast(err.message); }
+        };
+      });
     }
 
     // SETTINGS
@@ -731,37 +744,75 @@ async function loadAdmin() {
 
     // AUDIT LOG
     else if (adminTab === "audit") {
+      const query = new URLSearchParams();
       const rows = await api("/admin/audit");
+      const renderAudit = async (params = new URLSearchParams()) => {
+        const data = await api("/admin/audit" + (params.toString() ? "?" + params.toString() : ""));
+        const items = data.items || [];
+        box.querySelector("#auditRows").innerHTML = items.map(x => `
+          <tr>
+            <td>${esc(new Date(x.created_at).toLocaleString())}</td>
+            <td>${esc(x.actor || ("USER #" + (x.actor_id ?? "SYSTEM")))}</td>
+            <td>${esc(x.action)}</td>
+            <td>${esc(x.target)}</td>
+            <td>${esc(x.ip || "—")}</td>
+          </tr>
+        `).join("") || '<tr><td colspan="5">No events match these filters.</td></tr>';
+        box.querySelector("#auditPage").textContent = `PAGE ${data.page} / ${Math.max(1,data.pages)} · ${data.total} EVENTS`;
+        box.querySelector("#auditPrev").disabled = data.page <= 1;
+        box.querySelector("#auditNext").disabled = data.page >= data.pages;
+        box.dataset.auditPage = data.page;
+        box.dataset.auditParams = params.toString();
+      };
 
       box.innerHTML = `
         <div class="panel">
-          <h3>Recent administrative and security events</h3>
-
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>TIME</th>
-                <th>ACTOR</th>
-                <th>ACTION</th>
-                <th>TARGET</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              ${
-                rows.map(x => `
-                  <tr>
-                    <td>${esc(new Date(x.created_at).toLocaleString())}</td>
-                    <td>${x.actor_id ?? "SYSTEM"}</td>
-                    <td>${esc(x.action)}</td>
-                    <td>${esc(x.target)}</td>
-                  </tr>
-                `).join("")
-              }
-            </tbody>
-          </table>
+          <h3>Security & activity audit</h3>
+          <form id="auditFilters" class="admin-form audit-filters">
+            <label>FROM<input name="date_from" type="date"></label>
+            <label>TO<input name="date_to" type="date"></label>
+            <label>ACTOR<input name="actor_name" placeholder="Username"></label>
+            <label>ACTION<input name="action" placeholder="e.g. admin.created"></label>
+            <label>TARGET<input name="target" placeholder="Username or challenge"></label>
+            <button class="btn primary">FILTER LOGS</button>
+          </form>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>DATE / TIME</th><th>ACTOR</th><th>ACTION</th><th>TARGET</th><th>IP</th></tr></thead>
+              <tbody id="auditRows"></tbody>
+            </table>
+          </div>
+          <div class="audit-pagination"><button class="filter" id="auditPrev">← PREVIOUS</button><span id="auditPage"></span><button class="filter" id="auditNext">NEXT →</button></div>
         </div>
       `;
+
+      let currentParams = query;
+      await renderAudit(currentParams);
+      $("#auditFilters").onsubmit = async e => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        const params = new URLSearchParams();
+        for (const key of ["actor_name","action","target"]) {
+          const value = String(f.get(key) || "").trim();
+          if (value) params.set(key,value);
+        }
+        const from = f.get("date_from");
+        const to = f.get("date_to");
+        if (from) params.set("date_from", new Date(from + "T00:00:00").toISOString());
+        if (to) params.set("date_to", new Date(to + "T23:59:59").toISOString());
+        currentParams = params;
+        await renderAudit(currentParams);
+      };
+      $("#auditPrev").onclick = async () => {
+        const p = Math.max(1, Number(box.dataset.auditPage || 1) - 1);
+        currentParams.set("page",p);
+        await renderAudit(currentParams);
+      };
+      $("#auditNext").onclick = async () => {
+        const p = Number(box.dataset.auditPage || 1) + 1;
+        currentParams.set("page",p);
+        await renderAudit(currentParams);
+      };
     }
 
     // ADMIN MANAGEMENT
@@ -772,80 +823,63 @@ async function loadAdmin() {
       }
 
       const rows = await api("/admin/admins");
-
       box.innerHTML = `
         <div class="panel">
           <h3>Create restricted administrator</h3>
-
+          <p class="muted">Create an account for a trusted operator. Never reuse your own password.</p>
           <form id="adminForm" class="admin-form">
-
-            <label>
-              USERNAME
-              <input name="username"
-                required
-                minlength="3">
-            </label>
-
-            <label>
-              EMAIL
-              <input name="email"
-                type="email"
-                required>
-            </label>
-
-            <label class="span2">
-              TEMPORARY PASSWORD
-              <input name="password"
-                type="password"
-                minlength="12"
-                required>
-            </label>
-
-            <button class="btn primary">
-              CREATE ADMIN
-            </button>
-
+            <label>USERNAME<input name="username" required minlength="3" maxlength="32"></label>
+            <label>EMAIL<input name="email" type="email" required></label>
+            <label class="span2">TEMPORARY PASSWORD<input name="password" type="password" minlength="12" required></label>
+            <button class="btn primary">CREATE ADMIN</button>
           </form>
         </div>
-
         <div class="panel">
-          <h3>Administrators</h3>
-
-          ${
-            rows.map(x => `
-              <p class="muted">
-                ${esc(x.username)} ·
-                ${esc(x.role)} ·
-                ${x.active ? "ACTIVE" : "DISABLED"}
-              </p>
-            `).join("")
-          }
+          <h3>Administrator access</h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>ADMIN</th><th>EMAIL</th><th>ROLE</th><th>STATUS</th><th>ACCESS</th></tr></thead>
+              <tbody>
+                ${rows.map(x => `
+                  <tr>
+                    <td><b>${esc(x.username)}</b></td>
+                    <td>${esc(x.email)}</td>
+                    <td>${esc(x.role)}</td>
+                    <td>${x.active ? "ACTIVE" : "DISABLED"}</td>
+                    <td>${x.role === "super_admin" ? '<span class="muted">PROTECTED</span>' : '<button class="filter danger" data-revoke-admin="' + x.id + '">REVOKE ADMIN</button>'}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
         </div>
       `;
 
       $("#adminForm").onsubmit = async e => {
         e.preventDefault();
-
         const f = new FormData(e.target);
-
         try {
           await api("/admin/admins", {
             method: "POST",
             body: JSON.stringify({
-              username: f.get("username"),
-              email: f.get("email"),
-              password: f.get("password")
+              username: f.get("username"), email: f.get("email"), password: f.get("password")
             })
           });
-
           toast("Restricted admin created");
-
           await loadAdmin();
-
-        } catch (x) {
-          toast(x.message);
-        }
+        } catch (x) { toast(x.message); }
       };
+
+      box.querySelectorAll("[data-revoke-admin]").forEach(btn => {
+        btn.onclick = async () => {
+          if (!confirm("Revoke this administrator's elevated access? Their account will remain as a player.")) return;
+          try {
+            await api("/admin/admins/" + btn.dataset.revokeAdmin, {method:"DELETE"});
+            toast("Administrator access revoked");
+            await loadAdmin();
+          } catch (err) { toast(err.message); }
+        };
+      });
     }
 
   } catch (e) {

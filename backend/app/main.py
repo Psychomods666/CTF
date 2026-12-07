@@ -6,6 +6,7 @@ import secrets
 import hashlib
 from pathlib import Path
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 from fastapi import (
     FastAPI,
@@ -30,6 +31,7 @@ from .schemas import (
     UserRoleIn,
     SettingIn,
     SubmitFlagIn,
+    ChallengeUpdateIn,
 )
 from .security import (
     hash_password,
@@ -50,7 +52,14 @@ SECURE_COOKIE = (
     os.getenv("COOKIE_SECURE", "true").lower() == "true"
 )
 
-FRONTEND_ORIGIN = "https://psychomods-ctf.vercel.app"
+FRONTEND_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "FRONTEND_ORIGINS",
+        "https://ctf-frontend-jade.vercel.app,https://psychomods-ctf.vercel.app",
+    ).split(",")
+    if origin.strip()
+]
 
 SUPER_ROLES = (
     "super_admin",
@@ -229,9 +238,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        FRONTEND_ORIGIN,
-    ],
+    allow_origins=FRONTEND_ORIGINS,
+    allow_origin_regex=r"https://[a-zA-Z0-9-]+-ashwinjm2005-4318s-projects\.vercel\.app",
     allow_credentials=True,
     allow_methods=[
         "GET",
@@ -733,6 +741,37 @@ def update_user(
 
 
 # --------------------------------------------------
+# ADMIN: CHALLENGE INVENTORY
+# --------------------------------------------------
+
+@app.get("/api/admin/challenges")
+def admin_challenges(
+    db: Session = Depends(get_db),
+    actor: User = Depends(role_dep(*CONTENT_ROLES)),
+):
+    return [
+        {
+            "id": c.id,
+            "slug": c.slug,
+            "title": c.title,
+            "category": c.category,
+            "difficulty": c.difficulty,
+            "points": c.points,
+            "description": c.description,
+            "published": c.published,
+            "solve_count": db.scalar(
+                select(func.count(Solve.id)).where(
+                    Solve.challenge_id == c.id
+                )
+            ) or 0,
+        }
+        for c in db.scalars(
+            select(Challenge).order_by(Challenge.id.desc())
+        ).all()
+    ]
+
+
+# --------------------------------------------------
 # ADMIN: CREATE CHALLENGE
 # --------------------------------------------------
 
@@ -801,7 +840,7 @@ def create_challenge(
 @app.put("/api/admin/challenges/{challenge_id}")
 def update_challenge(
     challenge_id: int,
-    data: ChallengeIn,
+    data: ChallengeUpdateIn,
     request: Request,
     db: Session = Depends(get_db),
     actor: User = Depends(role_dep(*CONTENT_ROLES)),
@@ -835,7 +874,7 @@ def update_challenge(
     challenge.description = data.description
     challenge.published = data.published
 
-    if data.flag.strip():
+    if data.flag and data.flag.strip():
         challenge.flag_hash = hashlib.sha256(
             data.flag.strip().encode()
         ).hexdigest()
@@ -880,23 +919,21 @@ def delete_challenge(
             "Challenge not found",
         )
 
-    db.query(Solve).filter(
-        Solve.challenge_id == challenge.id
-    ).delete()
-
-    db.delete(challenge)
+    # Preserve solve history: removing a challenge from the public arena
+    # unpublishes it instead of deleting its solves or database record.
+    challenge.published = False
     db.commit()
 
     audit(
         db,
         actor,
-        "challenge.deleted",
-        str(challenge_id),
+        "challenge.archived",
+        challenge.slug,
         request,
     )
 
     return {
-        "message": "Challenge deleted",
+        "message": "Challenge archived and hidden from players. Solve history preserved.",
     }
 
 
@@ -1023,28 +1060,74 @@ def put_setting(
 
 @app.get("/api/admin/audit")
 def audit_logs(
+    date_from: str | None = None,
+    date_to: str | None = None,
+    actor_name: str | None = None,
+    action: str | None = None,
+    target: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
     db: Session = Depends(get_db),
     actor: User = Depends(
         role_dep("super_admin", "admin")
     ),
 ):
-    logs = db.scalars(
-        select(AuditLog)
-        .order_by(AuditLog.id.desc())
-        .limit(100)
+    page = max(1, page)
+    page_size = min(100, max(1, page_size))
+    stmt = (
+        select(AuditLog, User.username)
+        .outerjoin(User, AuditLog.actor_id == User.id)
+    )
+
+    if date_from:
+        try:
+            start = datetime.fromisoformat(date_from.replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(400, "Invalid date_from; use ISO-8601")
+        stmt = stmt.where(AuditLog.created_at >= start)
+
+    if date_to:
+        try:
+            end = datetime.fromisoformat(date_to.replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(400, "Invalid date_to; use ISO-8601")
+        stmt = stmt.where(AuditLog.created_at <= end)
+
+    if actor_name:
+        stmt = stmt.where(User.username.ilike(f"%{actor_name.strip()}%"))
+    if action:
+        stmt = stmt.where(AuditLog.action.ilike(f"%{action.strip()}%"))
+    if target:
+        stmt = stmt.where(AuditLog.target.ilike(f"%{target.strip()}%"))
+
+    total = db.scalar(
+        select(func.count()).select_from(stmt.subquery())
+    ) or 0
+
+    rows = db.execute(
+        stmt.order_by(AuditLog.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
     ).all()
 
-    return [
-        {
-            "id": item.id,
-            "actor_id": item.actor_id,
-            "action": item.action,
-            "target": item.target,
-            "ip": item.ip,
-            "created_at": item.created_at.isoformat(),
-        }
-        for item in logs
-    ]
+    return {
+        "items": [
+            {
+                "id": item.id,
+                "actor_id": item.actor_id,
+                "actor": username or "SYSTEM",
+                "action": item.action,
+                "target": item.target,
+                "ip": item.ip,
+                "created_at": item.created_at.isoformat(),
+            }
+            for item, username in rows
+        ],
+        "page": page,
+        "page_size": page_size,
+        "total": total,
+        "pages": (total + page_size - 1) // page_size,
+    }
 
 
 # --------------------------------------------------
@@ -1128,6 +1211,37 @@ def list_admins(
             .order_by(User.id)
         ).all()
     ]
+
+
+@app.delete("/api/admin/admins/{user_id}")
+def revoke_admin(
+    user_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: User = Depends(role_dep(*SUPER_ROLES)),
+):
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(404, "Administrator not found")
+    if target.role == "super_admin":
+        raise HTTPException(403, "The Super Admin account is protected")
+    if target.id == actor.id:
+        raise HTTPException(403, "You cannot revoke your own administrator access")
+
+    previous_role = target.role
+    target.role = "player"
+    db.commit()
+
+    audit(
+        db,
+        actor,
+        "admin.access_revoked",
+        f"{target.username} ({previous_role} -> player)",
+        request,
+    )
+    return {
+        "message": "Administrator access revoked. The account remains available as a player.",
+    }
 
 
 # --------------------------------------------------
