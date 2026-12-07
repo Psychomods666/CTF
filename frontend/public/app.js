@@ -203,6 +203,7 @@ async function refresh() {
   $("#loginOpen").classList.toggle("hidden", !!me);
   $("#registerOpen").classList.toggle("hidden", !!me);
   $("#logout").classList.toggle("hidden", !me);
+  $("#profileOpen").classList.toggle("hidden", !me || me.role !== "player");
   $("#accountOpen").classList.toggle("hidden", !me);
   $("#accountSettings").classList.add("hidden");
   $("#accountOpen").setAttribute("aria-expanded", "false");
@@ -230,6 +231,12 @@ async function refresh() {
   if (me && me.role !== "player") await loadAdmin();
 }
 
+
+$("#profileOpen").onclick = () => {
+  const section = $("#operatorDashboard");
+  if (!section || section.classList.contains("hidden")) return;
+  section.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
+};
 
 async function loadAccountSettings() {
   try {
