@@ -748,15 +748,15 @@ async function loadAdmin() {
           const id = Number(btn.dataset.deleteUser);
           const target = rows.find(u => u.id === id);
           if (!target) return;
-          if (!confirm("Permanently delete @" + target.username + "? This removes the account, solve records and leaderboard score. Audit history is retained with the actor anonymised. This cannot be undone.")) return;
-          const confirmation = prompt("Type the exact username to confirm deletion: " + target.username);
+          if (!confirm("Anonymize and disable @" + target.username + "? Their login will be permanently disabled, while verified captures, leaderboard history and audit records are preserved.")) return;
+          const confirmation = prompt("Type the exact username to confirm anonymization: " + target.username);
           if (confirmation !== target.username) {
-            toast("Deletion cancelled — username did not match");
+            toast("Action cancelled — username did not match");
             return;
           }
           try {
             await api("/admin/users/" + id, {method:"DELETE"});
-            toast("User permanently deleted");
+            toast("Account anonymized; historical captures preserved");
             await loadAdmin();
             await loadLeaderboard();
           } catch (err) { toast(err.message); }
