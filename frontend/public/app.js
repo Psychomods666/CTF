@@ -1024,6 +1024,7 @@ async function applyConfig() {
     document.documentElement.style.setProperty("--motion-logo-duration", (4 * (2 - motionLevel)) + "s");
     document.documentElement.style.setProperty("--glow-intensity", String(glowLevel));
     document.documentElement.style.setProperty("--glow-blur", (16 * glowLevel / 0.45) + "px");
+    document.documentElement.style.setProperty("--glow-blur-secondary", (38 * glowLevel / 0.45) + "px");
     document.documentElement.style.setProperty("--glow-opacity", String(0.08 + glowLevel * 0.45));
     document.documentElement.dataset.density = c.interface?.density || "comfortable";
     document.documentElement.dataset.environment = c.world?.environment || "neon-frontier";
