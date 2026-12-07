@@ -623,6 +623,7 @@ async function loadAdmin() {
 
       const s = await api("/admin/settings");
       const comp = s.competition || {};
+      const ui = s.interface || {};
 
       box.innerHTML = `
         <div class="panel">
@@ -672,6 +673,11 @@ async function loadAdmin() {
                 <option value="data-core">Data Core</option>
               </select>
             </label>
+
+            <label>ANIMATION INTENSITY <input name="motion_intensity" type="range" min="0" max="100" value="${Number(ui.motion_intensity ?? 75)}"></label>
+            <label>GLOW INTENSITY <input name="glow_intensity" type="range" min="0" max="100" value="${Number(ui.glow_intensity ?? 45)}"></label>
+            <label>INTERFACE DENSITY<select name="density"><option value="comfortable" ${ui.density !== "compact" ? "selected" : ""}>Comfortable</option><option value="compact" ${ui.density === "compact" ? "selected" : ""}>Compact</option></select></label>
+            <label>CAMERA SPEED<input name="camera_speed" type="number" min="0.2" max="3" step="0.1" value="${Number(s.world.camera_speed ?? 1)}"></label>
 
             <label>
               <input type="checkbox" name="enabled"
@@ -746,7 +752,7 @@ async function loadAdmin() {
                   enabled: f.has("enabled"),
                   particles: f.has("particles"),
                   environment: f.get("environment"),
-                  camera_speed: 1
+                  camera_speed: Number(f.get("camera_speed"))
                 }
               })
             }),
@@ -776,6 +782,18 @@ async function loadAdmin() {
                   show_scores: f.has("comp_scores"),
                   show_solves: f.has("comp_solves"),
                   highlight_top_three: f.has("comp_top3")
+                }
+              })
+            }),
+            api("/admin/settings/interface", {
+              method: "PUT",
+              body: JSON.stringify({
+                value: {
+                  motion_intensity: Number(f.get("motion_intensity")),
+                  glow_intensity: Number(f.get("glow_intensity")),
+                  density: f.get("density"),
+                  boot_intro: true,
+                  particles: true
                 }
               })
             })
