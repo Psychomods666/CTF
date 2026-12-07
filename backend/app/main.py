@@ -970,6 +970,7 @@ def player_profile(
     return {
         "id": user.id,
         "username": user.username,
+        "email": user.email,
         "role": user.role,
         "email_verified": user.email_verified,
         "joined_at": user.created_at.isoformat(),
