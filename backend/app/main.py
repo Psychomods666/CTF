@@ -186,6 +186,7 @@ def bootstrap():
                 "primary": "#B7FF00",
                 "accent": "#5B18FF",
                 "background": "#050505",
+                "show_logo": True,
             },
             "world": {
                 "enabled": True,
@@ -1083,6 +1084,7 @@ def put_setting(
             "primary",
             "accent",
             "background",
+            "show_logo",
         },
         "world": {
             "enabled",
