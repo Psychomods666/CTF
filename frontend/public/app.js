@@ -1020,6 +1020,9 @@ async function applyConfig() {
     document.documentElement.style.setProperty("--motion-intensity", String(Number(c.interface?.motion_intensity ?? 75) / 100));
     document.documentElement.style.setProperty("--glow-intensity", String(Number(c.interface?.glow_intensity ?? 45) / 100));
     document.documentElement.dataset.density = c.interface?.density || "comfortable";
+    document.documentElement.dataset.environment = c.world?.environment || "neon-frontier";
+    worldCameraSpeed = Number(c.world?.camera_speed || 1);
+    document.body.classList.toggle("ui-particles-off", c.interface?.particles === false);
     const motion = Number(c.interface?.motion_intensity ?? 75);
     document.body.classList.toggle("motion-off", motion === 0);
     document.body.classList.toggle("world-particles-off", c.world?.particles === false);
@@ -1044,6 +1047,7 @@ const canvas = $("#world");
 const ctx = canvas.getContext("2d");
 
 let W, H;
+let worldCameraSpeed = 1;
 let pts = [];
 
 let pointer = {
@@ -1076,8 +1080,8 @@ function draw() {
   ctx.clearRect(0, 0, W, H);
 
   for (const p of pts) {
-    p.x += p.vx * devicePixelRatio;
-    p.y += p.vy * devicePixelRatio;
+    p.x += p.vx * devicePixelRatio * worldCameraSpeed;
+    p.y += p.vy * devicePixelRatio * worldCameraSpeed;
 
     if (p.x < 0 || p.x > W) p.vx *= -1;
     if (p.y < 0 || p.y > H) p.vy *= -1;
