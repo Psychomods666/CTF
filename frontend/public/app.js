@@ -303,6 +303,8 @@ function renderChallenges() {
         <h3>${esc(c.title)}</h3>
 
         <p>${esc(c.description)}</p>
+        ${c.tags?.length ? `<div class="challenge-tags">${c.tags.map(tag => `<span>${esc(tag)}</span>`).join("")}</div>` : ""}
+        ${c.hints_available ? `<div class="hint-actions">${Array.from({length:c.hints_available},(_,i)=>`<button class="filter" onclick="unlockHint(${c.id},${i})">HINT ${i+1}</button>`).join("")}</div>` : ""}
 
         <div class="card-bottom">
           <span>
@@ -383,8 +385,17 @@ async function loadLeaderboard() {
   }
 }
 
+// UNLOCK A CHALLENGE HINT
+window.unlockHint = async (challengeId, hintIndex) => {
+  if (!confirm("Unlock this hint? The displayed XP penalty will be applied if you solve this challenge.")) return;
+  try {
+    const result = await api("/challenges/" + challengeId + "/hints/" + hintIndex + "/unlock", {method:"POST"});
+    toast("HINT: " + result.hint + " · -" + result.penalty + " XP");
+  } catch (error) { toast(error.message); }
+};
+
 // CATEGORY FILTERS
-$$(".filter[data-filter]").forEach(b => {
+$(".filter[data-filter]").forEach(b => {
   b.onclick = () => {
     $$(".filter[data-filter]").forEach(x =>
       x.classList.remove("active")
@@ -533,6 +544,8 @@ async function loadAdmin() {
               <input name="flag" ${editing ? "" : "required"} minlength="4" placeholder="${editing ? "Unchanged if blank" : "FLAG{...}"}">
             </label>
             <label class="span2">DESCRIPTION<textarea name="description" minlength="5" maxlength="10000" required>${esc(challenge?.description || "")}</textarea></label>
+            <label class="span2">TAGS <small class="muted">Comma-separated, up to 20</small><input name="tags" value="${esc((challenge?.tags || []).join(", "))}" placeholder="web, beginner, linux"></label>
+            <label class="span2">HINTS <small class="muted">One per line: hint text | XP penalty</small><textarea name="hints" placeholder="Look at the response headers | 10">${esc((challenge?.hints || []).map(h => h.text + " | " + h.penalty).join("\n"))}</textarea></label>
             <label><input type="checkbox" name="published" ${challenge?.published ? "checked" : ""}> PUBLISH</label>
             <div class="form-actions span2">
               <button class="btn primary">${editing ? "SAVE CHANGES" : "CREATE CHALLENGE"}</button>
@@ -551,9 +564,22 @@ async function loadAdmin() {
             published: f.has("published")
           };
           try {
-            await api(editing ? `/admin/challenges/${challenge.id}` : "/admin/challenges", {
+            const saved = await api(editing ? `/admin/challenges/${challenge.id}` : "/admin/challenges", {
               method: editing ? "PUT" : "POST",
               body: JSON.stringify(payload)
+            });
+            const challengeId = editing ? challenge.id : saved.id;
+            const tags = String(f.get("tags") || "").split(",").map(x => x.trim()).filter(Boolean);
+            const hints = String(f.get("hints") || "").split("\n").map(line => {
+              const parts = line.split("|");
+              const text = parts.slice(0, -1).join("|").trim();
+              const penaltyText = parts.length > 1 ? parts[parts.length - 1].trim() : "0";
+              if (!text) return null;
+              return {text, penalty: Number(penaltyText || 0)};
+            }).filter(Boolean);
+            await api(`/admin/challenges/${challengeId}/metadata`, {
+              method: "PUT",
+              body: JSON.stringify({value:{tags,hints}})
             });
             toast(editing ? "Challenge updated" : "Challenge created");
             await loadChallenges();
