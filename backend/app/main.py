@@ -6,7 +6,7 @@ import secrets
 import hashlib
 from pathlib import Path
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from fastapi import (
     FastAPI,
@@ -747,6 +747,79 @@ def leaderboard(
 
 
 # --------------------------------------------------
+# PLAYER PROFILE AND PERSONAL ACTIVITY
+# --------------------------------------------------
+
+@app.get("/api/me/profile")
+def player_profile(
+    db: Session = Depends(get_db),
+    user: User = Depends(user_dep),
+):
+    solve_rows = db.execute(
+        select(
+            func.count(Solve.id),
+            func.coalesce(func.sum(Solve.points_awarded), 0),
+            func.max(Solve.solved_at),
+        ).where(Solve.user_id == user.id)
+    ).one()
+    total_challenges = db.scalar(
+        select(func.count(Challenge.id)).where(Challenge.published == True)
+    ) or 0
+    rank_query = (
+        select(
+            User.id.label("user_id"),
+            func.coalesce(func.sum(Solve.points_awarded), 0).label("score"),
+        )
+        .outerjoin(Solve, Solve.user_id == User.id)
+        .where(User.is_active == True, User.role == "player")
+        .group_by(User.id)
+        .subquery()
+    )
+    score = int(solve_rows[1] or 0)
+    rank = db.scalar(
+        select(func.count()).select_from(rank_query).where(rank_query.c.score > score)
+    ) or 0
+    return {
+        "id": user.id,
+        "username": user.username,
+        "role": user.role,
+        "email_verified": user.email_verified,
+        "joined_at": user.created_at.isoformat(),
+        "solves": int(solve_rows[0] or 0),
+        "score": score,
+        "rank": int(rank) + 1,
+        "published_challenges": int(total_challenges),
+        "last_solve_at": solve_rows[2].isoformat() if solve_rows[2] else None,
+    }
+
+
+@app.get("/api/me/activity")
+def player_activity(
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    user: User = Depends(user_dep),
+):
+    limit = max(1, min(50, limit))
+    rows = db.execute(
+        select(Solve, Challenge.title, Challenge.category)
+        .join(Challenge, Challenge.id == Solve.challenge_id)
+        .where(Solve.user_id == user.id)
+        .order_by(Solve.solved_at.desc())
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "type": "challenge.solved",
+            "challenge": title,
+            "category": category,
+            "points": solve.points_awarded,
+            "created_at": solve.solved_at.isoformat(),
+        }
+        for solve, title, category in rows
+    ]
+
+
+# --------------------------------------------------
 # ADMIN OVERVIEW
 # --------------------------------------------------
 
@@ -770,6 +843,50 @@ def overview(
         "solves": db.scalar(
             select(func.count(Solve.id))
         ),
+    }
+
+
+@app.get("/api/admin/analytics")
+def admin_analytics(
+    days: int = 30,
+    db: Session = Depends(get_db),
+    actor: User = Depends(role_dep(*ADMIN_ROLES)),
+):
+    days = max(7, min(90, days))
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    users = db.scalars(select(User).where(User.created_at >= since)).all()
+    solves = db.scalars(select(Solve).where(Solve.solved_at >= since)).all()
+    daily = {}
+    for offset in range(days):
+        day = (since + timedelta(days=offset)).date().isoformat()
+        daily[day] = {"date": day, "signups": 0, "solves": 0}
+    for user_row in users:
+        key = user_row.created_at.date().isoformat()
+        if key in daily:
+            daily[key]["signups"] += 1
+    for solve_row in solves:
+        key = solve_row.solved_at.date().isoformat()
+        if key in daily:
+            daily[key]["solves"] += 1
+    active_since = datetime.now(timezone.utc) - timedelta(days=7)
+    active_ids = {
+        row.user_id for row in db.scalars(
+            select(Solve).where(Solve.solved_at >= active_since)
+        ).all()
+    }
+    return {
+        "period_days": days,
+        "totals": {
+            "users": db.scalar(select(func.count(User.id))) or 0,
+            "verified_users": db.scalar(select(func.count(User.id)).where(User.email_verified == True)) or 0,
+            "active_players_7d": len(active_ids),
+            "challenges": db.scalar(select(func.count(Challenge.id))) or 0,
+            "published_challenges": db.scalar(select(func.count(Challenge.id)).where(Challenge.published == True)) or 0,
+            "solves": db.scalar(select(func.count(Solve.id))) or 0,
+            "solves_in_period": len(solves),
+            "new_users_in_period": len(users),
+        },
+        "daily": list(daily.values()),
     }
 
 
