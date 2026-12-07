@@ -1053,7 +1053,12 @@ async function applyConfig() {
     const motion = Number(c.interface?.motion_intensity ?? 75);
     document.body.classList.toggle("motion-off", motion === 0 || worldReducedMotion);
     document.body.classList.toggle("world-particles-off", c.world?.particles === false);
-    if (motion === 0 || worldReducedMotion) draw();
+    if (motion === 0 || worldReducedMotion) {
+      draw();
+    } else if (!worldFrameActive) {
+      worldFrameActive = true;
+      requestAnimationFrame(draw);
+    }
     if (c.interface?.boot_intro === false) {
       const boot = $("#bootScreen");
       if (boot) boot.remove();
@@ -1079,6 +1084,7 @@ let worldCameraSpeed = 1;
 let worldPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 const worldReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let pts = [];
+let worldFrameActive = false;
 
 let pointer = {
   x: -999,
@@ -1170,7 +1176,10 @@ function draw() {
   }
 
   if (!worldReducedMotion && !document.body.classList.contains("motion-off")) {
+    worldFrameActive = true;
     requestAnimationFrame(draw);
+  } else {
+    worldFrameActive = false;
   }
 }
 
