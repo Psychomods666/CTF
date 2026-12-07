@@ -671,9 +671,9 @@ async function loadAdmin() {
             <label>
               WORLD ENVIRONMENT
               <select name="environment">
-                <option value="neon-frontier">Neon Frontier</option>
-                <option value="void-grid">Void Grid</option>
-                <option value="data-core">Data Core</option>
+                <option value="neon-frontier" ${s.world.environment === "neon-frontier" ? "selected" : ""}>Neon Frontier</option>
+                <option value="void-grid" ${s.world.environment === "void-grid" ? "selected" : ""}>Void Grid</option>
+                <option value="data-core" ${s.world.environment === "data-core" ? "selected" : ""}>Data Core</option>
               </select>
             </label>
 
@@ -692,6 +692,18 @@ async function loadAdmin() {
               <input type="checkbox" name="particles"
                 ${s.world.particles ? "checked" : ""}>
               PARTICLE EFFECTS
+            </label>
+
+            <label>
+              <input type="checkbox" name="boot_intro"
+                ${ui.boot_intro !== false ? "checked" : ""}>
+              CINEMATIC BOOT INTRO
+            </label>
+
+            <label>
+              <input type="checkbox" name="ui_particles"
+                ${ui.particles !== false ? "checked" : ""}>
+              INTERFACE PARTICLES
             </label>
 
             <label>
@@ -795,8 +807,8 @@ async function loadAdmin() {
                   motion_intensity: Number(f.get("motion_intensity")),
                   glow_intensity: Number(f.get("glow_intensity")),
                   density: f.get("density"),
-                  boot_intro: true,
-                  particles: true
+                  boot_intro: f.has("boot_intro"),
+                  particles: f.has("ui_particles")
                 }
               })
             })
