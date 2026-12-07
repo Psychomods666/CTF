@@ -675,6 +675,8 @@ async function loadAdmin() {
                 value="${esc(s.brand.background)}">
             </label>
 
+            <label><input type="checkbox" name="show_logo" ${s.brand.show_logo !== false ? "checked" : ""}> SHOW BRAND LOGO</label>
+
             <label>
               WORLD ENVIRONMENT
               <select name="environment">
@@ -762,7 +764,8 @@ async function loadAdmin() {
                   tagline: f.get("tagline"),
                   primary: f.get("primary"),
                   accent: f.get("accent"),
-                  background: f.get("background")
+                  background: f.get("background"),
+                  show_logo: f.has("show_logo")
                 }
               })
             }),
@@ -1000,6 +1003,7 @@ async function applyConfig() {
 
     $("#brandName").textContent =
       c.brand.name || "PSYCHOMODS";
+    document.body.classList.toggle("logo-hidden", c.brand.show_logo === false);
 
     $("#tagline").textContent =
       c.brand.tagline || "ENTER. EXPLORE. EXPLOIT.";
