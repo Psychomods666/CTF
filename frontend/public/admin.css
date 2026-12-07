@@ -72,15 +72,15 @@
 :root[data-density="compact"] .admin-form{gap:11px}
 body.motion-off *,body.motion-off *:before,body.motion-off *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 body.world-particles-off #world{display:none!important}
-.competition-preview{box-shadow:0 0 calc(34px * var(--glow-intensity,.45)) #b7ff0012}
+.competition-preview{box-shadow:0 0 var(--glow-blur,16px) #b7ff0012}
 .admin-content .panel,.admin-tabs{backdrop-filter:blur(12px)}
 @media(max-width:640px){.competition-preview strong{font-size:17px}.competition-preview b{font-size:25px}}
 
 /* Fine-grained animation and glow controls */
-body:not(.motion-off) .boot-grid{animation-duration:calc(9s * (2 - var(--motion-intensity,.75)))}
-body:not(.motion-off) .boot-logo-wrap{animation-duration:calc(4s * (2 - var(--motion-intensity,.75)))}
-.boot-logo-glow{opacity:calc(.08 + var(--glow-intensity,.45) * .45)}
-.boot-logo{filter:drop-shadow(0 0 calc(16px * var(--glow-intensity,.45)) #b7ff0088) drop-shadow(0 0 calc(38px * var(--glow-intensity,.45)) #5b18ff66)}
+body:not(.motion-off) .boot-grid{animation-duration:var(--motion-grid-duration,11.25s)}
+body:not(.motion-off) .boot-logo-wrap{animation-duration:var(--motion-logo-duration,5s)}
+.boot-logo-glow{opacity:var(--glow-opacity,.28)}
+.boot-logo{filter:drop-shadow(0 0 var(--glow-blur,16px) #b7ff0088) drop-shadow(0 0 calc(var(--glow-blur,16px) * 2.3) #5b18ff66)}
 
 :root[data-environment="void-grid"] #world{filter:hue-rotate(70deg) saturate(.8)}
 :root[data-environment="data-core"] #world{filter:hue-rotate(220deg) saturate(1.25)}
