@@ -255,21 +255,6 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   resize();
   start();
 
-  async function syncTelemetry() {
-    try {
-      const base = window.PSYCHOMODS_API_BASE || "";
-      const response = await fetch(base + "/api/world/telemetry", {credentials:"omit"});
-      if (!response.ok) throw new Error("telemetry unavailable");
-      const data = await response.json();
-      if (telemetry) telemetry.textContent =
-        "24H / " + data.captures + " CAPTURES · " +
-        data.active_operators + " ACTIVE OPERATORS · " +
-        data.published_missions + " MISSIONS";
-    } catch {
-      if (telemetry) telemetry.textContent = "WORLD ENGINE / STANDBY";
-    }
-  }
-  syncTelemetry();
-  const telemetryTimer = window.setInterval(syncTelemetry, 60000);
-  window.addEventListener("pagehide", () => window.clearInterval(telemetryTimer), {once:true});
+  // Live sector telemetry is owned by /live-map.js to avoid competing refresh loops.
+
 })();

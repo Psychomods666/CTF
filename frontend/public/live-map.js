@@ -11,6 +11,7 @@
   let paused = false;
   let timer = 0;
   let previousLatest = "";
+  let hasRenderedFeed = false;
   let lastActivity = [];
   const formatTime = value => {
     const date = new Date(value);
@@ -57,8 +58,9 @@
       if (syncLabel) syncLabel.textContent = "UPDATED " + formatTime(data.generated_at);
       const latest = data.recent_activity || [];
       const signature = latest.map(x => x.captured_at + x.challenge).join("|");
-      if (signature !== previousLatest) {
+      if (!hasRenderedFeed || signature !== previousLatest) {
         previousLatest = signature;
+        hasRenderedFeed = true;
         lastActivity = latest;
         renderFeed(lastActivity);
       }
