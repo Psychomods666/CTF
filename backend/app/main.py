@@ -292,7 +292,7 @@ async def enforce_browser_origin(request: Request, call_next):
         origin = request.headers.get("origin")
         if origin:
             allowed = origin in FRONTEND_ORIGINS or bool(re.fullmatch(
-                r"https://[a-zA-Z0-9-]+-ashwinjm2005-4318s-projects\\.vercel\\.app", origin
+                r"https://[a-zA-Z0-9-]+-ashwinjm2005-4318s-projects\.vercel\.app", origin
             ))
             if not allowed:
                 return Response("Untrusted request origin", status_code=403)
