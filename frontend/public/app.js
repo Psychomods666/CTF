@@ -239,6 +239,13 @@ function esc(s) {
   }[c]));
 }
 
+function localDateTime(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
 // RENDER CHALLENGES
 function renderChallenges() {
   const list = challenges.filter(c =>
@@ -724,8 +731,8 @@ async function loadAdmin() {
             <label>SECTION HEADING<input name="comp_subtitle" maxlength="80" value="${esc(comp.subtitle || "TOP OPERATORS")}"></label>
             <label>STATUS<select name="comp_status">${["upcoming","live","paused","completed"].map(x => `<option value="${x}" ${(comp.status || "live") === x ? "selected" : ""}>${x.toUpperCase()}</option>`).join("")}</select></label>
             <label class="span2">DESCRIPTION<textarea name="comp_description" maxlength="500">${esc(comp.description || "The operators leading the arena.")}</textarea></label>
-            <label>START DATE / TIME<input name="comp_starts" type="datetime-local" value="${esc(comp.starts_at || "")}"></label>
-            <label>END DATE / TIME<input name="comp_ends" type="datetime-local" value="${esc(comp.ends_at || "")}"></label>
+            <label>START DATE / TIME<input name="comp_starts" type="datetime-local" value="${esc(localDateTime(comp.starts_at))}"></label>
+            <label>END DATE / TIME<input name="comp_ends" type="datetime-local" value="${esc(localDateTime(comp.ends_at))}"></label>
             <label>TOP OPERATORS TO DISPLAY<input name="comp_max" type="number" min="3" max="100" value="${Number(comp.max_operators || 20)}"></label>
             <label><input type="checkbox" name="comp_visible" ${comp.leaderboard_visible !== false ? "checked" : ""}> SHOW PUBLIC LEADERBOARD</label>
             <label><input type="checkbox" name="comp_scores" ${comp.show_scores !== false ? "checked" : ""}> SHOW SCORES</label>
@@ -790,8 +797,8 @@ async function loadAdmin() {
                   subtitle: f.get("comp_subtitle"),
                   description: f.get("comp_description"),
                   status: f.get("comp_status"),
-                  starts_at: f.get("comp_starts"),
-                  ends_at: f.get("comp_ends"),
+                  starts_at: f.get("comp_starts") ? new Date(f.get("comp_starts")).toISOString() : "",
+                  ends_at: f.get("comp_ends") ? new Date(f.get("comp_ends")).toISOString() : "",
                   max_operators: Number(f.get("comp_max")),
                   leaderboard_visible: f.has("comp_visible"),
                   show_scores: f.has("comp_scores"),
