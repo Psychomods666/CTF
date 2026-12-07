@@ -1,55 +1,60 @@
-/* PSYCHOMODS CTF — cinematic launch layer */
 :root{--boot-lime:#b7ff00;--boot-purple:#5b18ff}
-html{scroll-behavior:smooth}
 body.is-booting{overflow:hidden}
-.boot-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:#030504;color:#f2f2ee;isolation:isolate;opacity:1;visibility:visible;transition:opacity 1.05s cubic-bezier(.77,0,.18,1),visibility 1.05s}
-.boot-screen:before{content:"";position:absolute;inset:-30%;z-index:-2;background:radial-gradient(ellipse at 50% 48%,#b7ff0017,transparent 28%),radial-gradient(ellipse at 50% 54%,#5b18ff18,transparent 48%);animation:boot-breathe 5s ease-in-out infinite alternate}
-.boot-screen:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(transparent 50%,#00000012 50%);background-size:100% 4px;opacity:.23}
-.boot-grid{position:absolute;inset:-20%;opacity:.24;background-image:linear-gradient(#b7ff0010 1px,transparent 1px),linear-gradient(90deg,#b7ff0010 1px,transparent 1px);background-size:62px 62px;transform:perspective(600px) rotateX(62deg) scale(1.8);transform-origin:center 65%;mask-image:linear-gradient(transparent,#000 35%,#000 75%,transparent);animation:grid-drift 18s linear infinite}
-.boot-scanline{position:absolute;left:0;right:0;height:1px;top:-5%;background:linear-gradient(90deg,transparent,#b7ff00aa,#5b18ff99,transparent);box-shadow:0 0 22px #b7ff0080;animation:scan-down 4.8s ease-in-out infinite}
-.boot-orbit{position:absolute;width:min(66vw,600px);aspect-ratio:1;border:1px solid #b7ff001c;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%) rotateX(68deg);box-shadow:0 0 70px #b7ff0009,inset 0 0 60px #5b18ff0c}
-.boot-orbit:before,.boot-orbit:after{content:"";position:absolute;border:1px solid #5b18ff40;border-radius:50%;inset:12%;transform:rotate(38deg)}
-.boot-orbit:after{inset:25%;border-color:#b7ff0033;transform:rotate(-28deg)}
-.boot-orbit-a{animation:orbit-spin 24s linear infinite}
-.boot-orbit-b{width:min(88vw,820px);border-style:dashed;opacity:.5;animation:orbit-spin 42s linear infinite reverse}
-.boot-center{width:min(82vw,430px);text-align:center;position:relative;z-index:2;display:flex;align-items:center;flex-direction:column}
-.boot-emblem-wrap{width:118px;height:118px;display:grid;place-items:center;position:relative;margin-bottom:28px}
-.boot-emblem-glow{position:absolute;inset:0;border-radius:30px;background:radial-gradient(circle,#b7ff0033,transparent 68%);filter:blur(12px);animation:emblem-glow 2.8s ease-in-out infinite}
-.boot-logo{position:relative;z-index:2;width:90px;height:90px;object-fit:contain;filter:drop-shadow(0 0 22px #b7ff0055);animation:logo-float 3.4s ease-in-out infinite}
-.boot-fallback{display:none;position:relative;z-index:2;width:88px;height:88px;place-items:center;border:1px solid #b7ff0070;border-radius:24px;color:#b7ff00;font:700 37px/1 'Space Grotesk',sans-serif;letter-spacing:-.12em;text-shadow:0 0 22px #b7ff0080;box-shadow:inset 0 0 30px #b7ff0018,0 0 35px #b7ff0020}
-.boot-fallback span{color:#f2f2ee}
-.boot-brand{font:700 clamp(22px,5vw,32px)/1 'Space Grotesk',sans-serif;letter-spacing:.13em;text-shadow:0 0 35px #b7ff0028}
-.boot-dot{color:var(--boot-lime)}
-.boot-subtitle{margin-top:12px;color:#758071;font:9px 'DM Mono',monospace;letter-spacing:.3em}
-.boot-status{display:flex;align-items:center;gap:9px;margin-top:48px;color:#a9b3a4;font:9px 'DM Mono',monospace;letter-spacing:.13em}
-.boot-status-dot,.boot-live-dot{width:6px;height:6px;border-radius:50%;background:var(--boot-lime);box-shadow:0 0 12px var(--boot-lime);display:inline-block;animation:status-blink 1.2s steps(2,end) infinite}
-.boot-progress{height:2px;width:min(72vw,310px);margin-top:17px;background:#ffffff16;overflow:hidden}
-.boot-progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#5b18ff,#b7ff00);box-shadow:0 0 15px #b7ff00;transition:width .22s ease}
-.boot-progress-meta{width:min(72vw,310px);display:flex;justify-content:space-between;margin-top:9px;color:#647060;font:8px 'DM Mono',monospace;letter-spacing:.13em}
-.boot-corner{position:absolute;color:#596457;font:8px/1.8 'DM Mono',monospace;letter-spacing:.12em}
-.boot-corner-tl{top:28px;left:30px}.boot-corner-tr{top:28px;right:30px;text-align:right}.boot-corner-bl{bottom:31px;left:30px}.boot-corner-br{bottom:31px;right:30px}
-.boot-bottom-line{position:absolute;bottom:0;left:0;right:0;height:24px;border-top:1px solid #ffffff0c;display:flex;justify-content:space-between;align-items:center;padding:0 30px;color:#414a40;font:7px 'DM Mono',monospace;letter-spacing:.16em}
-.boot-screen.is-leaving{opacity:0;visibility:hidden;transform:scale(1.035);filter:blur(7px)}
-body.is-booting .topbar,body.is-booting main,body.is-booting footer{opacity:0;transform:translateY(18px) scale(.995)}
-.topbar,main,footer{transition:opacity .9s ease,transform 1s cubic-bezier(.2,.75,.2,1)}
-body.site-revealed .topbar,body.site-revealed main,body.site-revealed footer{opacity:1;transform:none}
-body.site-revealed .hero>*{animation:hero-arrive .9s both;animation-delay:calc(var(--enter-order,0)*90ms)}
-body.site-revealed .hero .eyebrow{--enter-order:1}body.site-revealed .hero h1{--enter-order:2}body.site-revealed .hero p{--enter-order:3}body.site-revealed .hero-actions{--enter-order:4}body.site-revealed .hero-meta{--enter-order:5}
-.hero h1{text-wrap:balance}
-.world-panel{box-shadow:0 25px 100px #0008;transition:transform .7s cubic-bezier(.2,.8,.2,1),border-color .4s}
-.world-panel:hover{border-color:#b7ff0055}
-.world-nodes button{animation:node-hover 5s ease-in-out infinite;will-change:transform}
-.world-nodes button:nth-child(2){animation-delay:-1.1s}.world-nodes button:nth-child(3){animation-delay:-2.2s}.world-nodes button:nth-child(4){animation-delay:-3.3s}.world-nodes button:nth-child(5){animation-delay:-4.1s}
-.challenge-card{transform:translateZ(0);backface-visibility:hidden}
-.btn,.filter,.challenge-card{ -webkit-tap-highlight-color:transparent}
-@keyframes boot-breathe{from{transform:scale(.96);opacity:.65}to{transform:scale(1.08);opacity:1}}
-@keyframes grid-drift{from{background-position:0 0,0 0}to{background-position:0 62px,62px 0}}
-@keyframes scan-down{0%{top:-5%;opacity:0}15%{opacity:.9}85%{opacity:.6}100%{top:105%;opacity:0}}
-@keyframes orbit-spin{to{rotate:360deg}}
-@keyframes emblem-glow{50%{transform:scale(1.25);opacity:.55}}
-@keyframes logo-float{50%{transform:translateY(-7px) scale(1.025)}}
-@keyframes status-blink{50%{opacity:.28}}
-@keyframes hero-arrive{from{opacity:0;transform:translateY(24px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
-@keyframes node-hover{0%,100%{translate:0 0}50%{translate:0 -5px}}
-@media(max-width:600px){.boot-corner{font-size:7px}.boot-corner-tl{top:17px;left:16px}.boot-corner-tr{top:17px;right:16px}.boot-corner-bl{bottom:40px;left:16px}.boot-corner-br{bottom:40px;right:16px}.boot-bottom-line{padding:0 14px;font-size:6px}.boot-emblem-wrap{width:100px;height:100px}.boot-logo{width:78px;height:78px}.boot-fallback{width:76px;height:76px;font-size:32px}.boot-status{margin-top:38px;letter-spacing:.08em}}
-@media(prefers-reduced-motion:reduce){.boot-grid,.boot-scanline,.boot-orbit,.boot-emblem-glow,.boot-logo,.boot-status-dot,.boot-live-dot,.world-nodes button{animation:none!important}.boot-screen,.topbar,main,footer{transition-duration:.01ms!important}.boot-screen.is-leaving{filter:none}}
+.boot-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:#030504;color:#f2f2ee;opacity:1;visibility:visible;transition:opacity 1.05s cubic-bezier(.76,0,.18,1),visibility 1.05s}
+.boot-screen:before{content:"";position:absolute;inset:-30%;background:radial-gradient(ellipse at 50% 45%,#18210b 0,transparent 32%),radial-gradient(ellipse at 50% 50%,#24105c55 0,transparent 48%);animation:bootNebula 8s ease-in-out infinite alternate}
+.boot-screen:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 50%,#0002 50%);background-size:100% 4px;opacity:.2}
+.boot-grid{position:absolute;inset:-30%;background-image:linear-gradient(#b7ff0012 1px,transparent 1px),linear-gradient(90deg,#b7ff0012 1px,transparent 1px);background-size:55px 55px;transform:perspective(600px) rotateX(62deg) scale(1.8) translateY(12%);transform-origin:center bottom;mask-image:linear-gradient(transparent,#000 35%,#000 75%,transparent);animation:gridDrift 9s linear infinite}
+.boot-vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 10%,#020302 78%)}
+.boot-topline,.boot-bottomline{position:absolute;left:5vw;right:5vw;display:flex;justify-content:space-between;align-items:center;font:9px "DM Mono",monospace;letter-spacing:.16em;color:#74816b;z-index:2}
+.boot-topline{top:30px}.boot-bottomline{bottom:26px}
+.boot-bottomline button{border:0;background:transparent;color:var(--boot-lime);font:9px "DM Mono",monospace;letter-spacing:.13em;padding:10px;cursor:pointer}
+.boot-center{position:relative;z-index:2;width:min(520px,86vw);display:flex;flex-direction:column;align-items:center;text-align:center}
+.boot-logo-wrap{width:clamp(110px,20vw,170px);height:clamp(110px,20vw,170px);position:relative;display:grid;place-items:center;margin-bottom:24px;animation:logoHover 4s ease-in-out infinite}
+.boot-logo{position:relative;z-index:2;width:72%;height:72%;object-fit:contain;filter:drop-shadow(0 0 16px #b7ff0088) drop-shadow(0 0 38px #5b18ff66);animation:logoPulse 2.6s ease-in-out infinite}
+.boot-logo-fallback{display:none;position:relative;z-index:2;font:700 clamp(48px,9vw,82px) "Space Grotesk",sans-serif;letter-spacing:-.12em;color:#f2f2ee;text-shadow:0 0 24px #b7ff0077}
+.boot-logo-fallback span{color:var(--boot-lime)}
+.boot-logo-wrap.logo-missing .boot-logo{display:none}
+.boot-logo-wrap.logo-missing .boot-logo-fallback{display:block}
+.boot-logo-glow{position:absolute;inset:20%;border-radius:50%;background:var(--boot-lime);filter:blur(45px);opacity:.2;animation:glowBreathe 3s ease-in-out infinite}
+.boot-orbit{position:absolute;left:50%;top:50%;border:1px solid #b7ff003b;border-radius:50%;transform:translate(-50%,-50%) rotate(-25deg)}
+.orbit-a{width:145%;height:58%;animation:orbitSpin 9s linear infinite}
+.orbit-b{width:160%;height:75%;border-color:#5b18ff77;transform:translate(-50%,-50%) rotate(55deg);animation:orbitSpin 13s linear infinite reverse}
+.orbit-c{width:178%;height:92%;border-style:dashed;border-color:#b7ff0025;animation:orbitSpin 28s linear infinite}
+.boot-wordmark{font:700 clamp(23px,5vw,34px) "Space Grotesk",sans-serif;letter-spacing:.24em;text-indent:.24em}
+.boot-wordmark span{color:var(--boot-lime)}
+.boot-tagline{font:9px "DM Mono",monospace;letter-spacing:.35em;color:#909b8a;margin-top:11px}
+.boot-terminal{margin-top:45px;color:#9ca895;font:10px "DM Mono",monospace;letter-spacing:.04em;min-height:18px}
+.terminal-prefix{color:var(--boot-lime)}
+.boot-terminal i{display:inline-block;width:6px;height:12px;background:var(--boot-lime);vertical-align:-2px;margin-left:4px;animation:cursorBlink .8s steps(2) infinite}
+.boot-progress{height:2px;width:min(340px,72vw);background:#ffffff19;margin-top:20px;overflow:hidden}
+.boot-progress span{display:block;width:0;height:100%;background:linear-gradient(90deg,var(--boot-purple),var(--boot-lime));box-shadow:0 0 15px var(--boot-lime);transition:width .18s linear}
+.boot-progress-meta{width:min(340px,72vw);display:flex;justify-content:space-between;margin-top:9px;font:8px "DM Mono",monospace;letter-spacing:.12em;color:#6f796b}
+#bootPercent{color:var(--boot-lime)}
+body.boot-reveal .boot-screen{opacity:0;visibility:hidden;transform:scale(1.08);filter:blur(12px)}
+body.boot-reveal .topbar,body.boot-reveal main,body.boot-reveal footer{animation:siteMaterialize 1.15s cubic-bezier(.16,1,.3,1) both}
+body.boot-reveal main{animation-delay:.12s}
+body.boot-reveal footer{animation-delay:.22s}
+.brand-logo{width:27px;height:27px;object-fit:contain;filter:drop-shadow(0 0 7px #b7ff0070)}
+.brand-logo:not([src]),.brand-logo[src=""]{display:none}
+.hero .eyebrow,.hero h1,.hero>p,.hero-actions,.hero-meta{animation:heroRise .9s cubic-bezier(.16,1,.3,1) both}
+.hero h1{animation-delay:.12s}.hero>p{animation-delay:.2s}.hero-actions{animation-delay:.28s}.hero-meta{animation-delay:.36s}
+.world-panel{animation:panelIn 1s cubic-bezier(.16,1,.3,1) both}
+.world-nodes button{animation:nodePulse 3.5s ease-in-out infinite}
+.world-nodes button:nth-child(2){animation-delay:.35s}.world-nodes button:nth-child(3){animation-delay:.7s}.world-nodes button:nth-child(4){animation-delay:1.05s}.world-nodes button:nth-child(5){animation-delay:1.4s}
+@keyframes bootNebula{to{transform:translate3d(2%, -2%,0) scale(1.12);filter:hue-rotate(35deg)}}
+@keyframes gridDrift{to{background-position:0 55px,55px 0}}
+@keyframes logoHover{50%{transform:translateY(-8px) rotateY(8deg)}}
+@keyframes logoPulse{50%{transform:scale(1.045);filter:drop-shadow(0 0 24px #b7ff00aa) drop-shadow(0 0 55px #5b18ff88)}}
+@keyframes glowBreathe{50%{opacity:.38;transform:scale(1.25)}}
+@keyframes orbitSpin{to{rotate:360deg}}
+@keyframes cursorBlink{50%{opacity:0}}
+@keyframes siteMaterialize{from{opacity:0;transform:translateY(28px) scale(.985);filter:blur(9px)}to{opacity:1;transform:none;filter:none}}
+@keyframes heroRise{from{opacity:0;transform:translateY(28px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@keyframes panelIn{from{opacity:0;transform:translateY(25px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes nodePulse{0%,100%{box-shadow:0 0 12px #b7ff0010}50%{box-shadow:0 0 26px #b7ff0038}}
+@media(max-width:600px){.boot-topline,.boot-bottomline{left:18px;right:18px;font-size:7px;letter-spacing:.08em}.boot-topline{top:18px}.boot-bottomline{bottom:14px}.boot-topline span:last-child{max-width:45%;text-align:right}.boot-bottomline span:first-child{max-width:40%}.boot-terminal{margin-top:35px;font-size:9px}.boot-tagline{font-size:8px;letter-spacing:.22em}.boot-logo-wrap{margin-bottom:20px}}
+@media(prefers-reduced-motion:reduce){.boot-grid,.boot-screen:before,.boot-logo-wrap,.boot-logo,.boot-logo-glow,.boot-orbit,.boot-terminal i,.world-nodes button{animation:none!important}.boot-screen{transition:opacity .25s,visibility .25s}.hero .eyebrow,.hero h1,.hero>p,.hero-actions,.hero-meta{animation:none!important}}
+
+.brand-mark-fallback{font:700 12px "DM Mono",monospace;letter-spacing:-.08em;color:var(--boot-lime);border:1px solid #b7ff0055;padding:5px 4px;box-shadow:0 0 14px #b7ff0018}
+.brand.logo-missing .brand-logo{display:none}
+.brand:not(.logo-missing) .brand-mark-fallback{display:none}
