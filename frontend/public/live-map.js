@@ -54,6 +54,14 @@
       });
       const captures = Number(data.recent_captures) || 0;
       if (telemetry) telemetry.textContent = "1H / " + captures + " VERIFIED CAPTURES";
+
+      const heroCaptures = document.getElementById("heroCaptureCount");
+      const heroSectors = document.getElementById("heroSectorCount");
+      const heroState = document.getElementById("heroSystemState");
+      if (heroCaptures) heroCaptures.textContent = String(captures);
+      if (heroSectors) heroSectors.textContent = String((data.sectors || []).filter(item => Number(item.captures) > 0).length);
+      if (heroState) heroState.textContent = "CONNECTED";
+
       if (status) status.textContent = "LIVE · SYNCED " + formatTime(data.generated_at);
       if (syncLabel) syncLabel.textContent = "UPDATED " + formatTime(data.generated_at);
       const latest = data.recent_activity || [];
@@ -84,6 +92,17 @@
     panel.dispatchEvent(new KeyboardEvent("keydown",{key:"Home",bubbles:true}));
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !paused) sync(); });
+
+  const dockLinks = [...document.querySelectorAll("[data-dock]")];
+  const dockTargets = dockLinks.map(link => document.querySelector(link.getAttribute("href"))).filter(Boolean);
+  if ("IntersectionObserver" in window) {
+    const navObserver = new IntersectionObserver(entries => {
+      const visible = entries.filter(entry => entry.isIntersecting).sort((a,b) => b.intersectionRatio-a.intersectionRatio)[0];
+      if (!visible) return;
+      dockLinks.forEach(link => link.classList.toggle("is-active", link.getAttribute("href") === "#" + visible.target.id));
+    }, {rootMargin:"-25% 0px -55% 0px",threshold:[0,.15,.35,.6]});
+    dockTargets.forEach(target => navObserver.observe(target));
+  }
   sync();
   timer = window.setInterval(sync, 15000);
   window.addEventListener("pagehide", () => window.clearInterval(timer), {once:true});

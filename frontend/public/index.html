@@ -45,13 +45,26 @@
   <div class="top-actions"><span id="whoami" class="muted"></span><button id="loginOpen" class="btn ghost">LOGIN</button><button id="registerOpen" class="btn primary">JOIN ARENA</button><button id="profileOpen" class="btn ghost hidden" type="button" aria-controls="operatorDashboard">PROFILE</button><button id="accountOpen" class="btn ghost hidden" type="button" aria-controls="accountSettings" aria-expanded="false"><span aria-hidden="true">⚙</span> SETTINGS</button><button id="logout" class="btn ghost hidden">LOGOUT</button></div>
 </header>
 <main>
-<section class="hero">
-  <div class="eyebrow"><span class="pulse"></span> CYBERSPACE IS ONLINE <span class="line"></span> CTF PLATFORM</div>
-  <h1>ENTER THE<br><span class="outline">DIGITAL</span> FRONTIER<span class="lime">.</span></h1>
-  <p id="tagline">Explore the unknown. Break the code. Capture the flag.</p>
-  <div class="hero-actions"><button class="btn primary large" id="enterWorld">ENTER THE WORLD <span>↗</span></button><a class="btn ghost large" href="#missions">EXPLORE MISSIONS</a></div>
-  <div class="hero-meta"><span>01 / THINK</span><span>02 / EXPLOIT</span><span>03 / DECODE</span><span>04 / CONQUER</span></div>
+<section class="hero hero-command">
+  <div class="hero-copy">
+    <div class="eyebrow"><span class="pulse"></span> CYBERSPACE IS ONLINE <span class="line"></span> CTF PLATFORM</div>
+    <h1>ENTER THE<br><span class="outline">DIGITAL</span> FRONTIER<span class="lime">.</span></h1>
+    <p id="tagline">Explore the unknown. Break the code. Capture the flag.</p>
+    <div class="hero-actions"><button class="btn primary large" id="enterWorld">OPEN LIVE WORLD <span>↗</span></button><a class="btn ghost large" href="#missions">BROWSE MISSIONS</a></div>
+    <div class="hero-meta"><span>01 / THINK</span><span>02 / EXPLOIT</span><span>03 / DECODE</span><span>04 / CONQUER</span></div>
+  </div>
+  <aside class="hero-console" aria-label="Live arena console">
+    <div class="console-head"><span><i class="world-live-dot"></i> ARENA SYSTEM</span><span id="heroSystemState">INITIALIZING</span></div>
+    <div class="console-radar" aria-hidden="true"><div class="radar-ring radar-ring-a"></div><div class="radar-ring radar-ring-b"></div><div class="radar-sweep"></div><span class="radar-core"></span></div>
+    <div class="console-metrics"><div><small>VERIFIED CAPTURES / 1H</small><strong id="heroCaptureCount">—</strong></div><div><small>ACTIVE SECTORS</small><strong id="heroSectorCount">—</strong></div></div>
+    <a class="console-link" href="#worldPanel">OPEN OPERATIONS MAP <span>↗</span></a>
+    <a class="console-link" href="#rankings">VIEW GLOBAL RANKINGS <span>↗</span></a>
+    <div class="console-foot"><span>ANONYMOUS TELEMETRY</span><span>BUILD / 01.0</span></div>
+  </aside>
 </section>
+<nav class="command-dock" aria-label="Quick navigation">
+  <a href="#worldPanel" data-dock="world">WORLD</a><a href="#missions" data-dock="missions">MISSIONS</a><a href="#rankings" data-dock="rankings">RANKINGS</a><a href="#about" data-dock="about">ABOUT</a>
+</nav>
 <section id="operatorDashboard" class="section operator-dashboard hidden">
   <div class="section-head"><div><div class="eyebrow">OPERATOR PROFILE / PERSONAL INTELLIGENCE</div><h2>YOUR <span class="lime">PROGRESS</span></h2></div><span class="muted" id="profileRank">RANK —</span></div>
   <div id="profileStats" class="stats"></div>
