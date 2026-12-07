@@ -313,6 +313,30 @@ def setting_json(db, key, fallback=None):
         return fallback
 
 
+def competition_state(db):
+    config = setting_json(db, "competition", {})
+    status = config.get("status", "live")
+    start = end = None
+    try:
+        if config.get("starts_at"):
+            start = datetime.fromisoformat(str(config["starts_at"]).replace("Z", "+00:00"))
+            if start.tzinfo is None:
+                start = start.replace(tzinfo=timezone.utc)
+        if config.get("ends_at"):
+            end = datetime.fromisoformat(str(config["ends_at"]).replace("Z", "+00:00"))
+            if end.tzinfo is None:
+                end = end.replace(tzinfo=timezone.utc)
+    except ValueError:
+        start = end = None
+    now = datetime.now(timezone.utc)
+    if status != "paused":
+        if start and now < start:
+            status = "upcoming"
+        elif end and now > end:
+            status = "completed"
+    return config, status, start, end
+
+
 # --------------------------------------------------
 # HEALTH
 # --------------------------------------------------
@@ -502,10 +526,14 @@ def me(
 def public_config(
     db: Session = Depends(get_db),
 ):
-    return {
+    result = {
         key: setting_json(db, key, {})
         for key in ("brand", "world", "site", "competition", "interface")
     }
+    competition, status, _, _ = competition_state(db)
+    competition["status"] = status
+    result["competition"] = competition
+    return result
 
 
 # --------------------------------------------------
@@ -559,6 +587,10 @@ def submit(
     db: Session = Depends(get_db),
     user: User = Depends(user_dep),
 ):
+    competition, competition_status, _, _ = competition_state(db)
+    if competition_status != "live":
+        raise HTTPException(403, f"Competition is {competition_status}; flag submissions are paused.")
+
     challenge = db.get(Challenge, challenge_id)
 
     if not challenge or not challenge.published:
@@ -635,9 +667,15 @@ def submit(
 def leaderboard(
     db: Session = Depends(get_db),
 ):
-    competition = setting_json(db, "competition", {})
+    competition, status, starts_at, ends_at = competition_state(db)
     if competition.get("leaderboard_visible") is False:
         return []
+
+    solve_join = Solve.user_id == User.id
+    if starts_at:
+        solve_join = solve_join & (Solve.solved_at >= starts_at)
+    if ends_at:
+        solve_join = solve_join & (Solve.solved_at <= ends_at)
 
     rows = db.execute(
         select(
@@ -650,7 +688,7 @@ def leaderboard(
         )
         .outerjoin(
             Solve,
-            Solve.user_id == User.id,
+            solve_join,
         )
         .where(
             User.is_active == True,
@@ -1118,6 +1156,18 @@ def put_setting(
                 raise HTTPException(400, f"{field} must be 2-80 characters")
         if "description" in value and len(str(value["description"])) > 500:
             raise HTTPException(400, "Competition description must be 500 characters or fewer")
+        try:
+            start_value = datetime.fromisoformat(str(value["starts_at"]).replace("Z", "+00:00")) if value.get("starts_at") else None
+            end_value = datetime.fromisoformat(str(value["ends_at"]).replace("Z", "+00:00")) if value.get("ends_at") else None
+        except ValueError:
+            raise HTTPException(400, "Competition dates must be valid ISO-8601 values")
+        if start_value and end_value:
+            if start_value.tzinfo is None:
+                start_value = start_value.replace(tzinfo=timezone.utc)
+            if end_value.tzinfo is None:
+                end_value = end_value.replace(tzinfo=timezone.utc)
+            if end_value <= start_value:
+                raise HTTPException(400, "Competition end must be after its start")
 
     if key == "interface":
         for field, label in (("motion_intensity", "Motion"), ("glow_intensity", "Glow")):
