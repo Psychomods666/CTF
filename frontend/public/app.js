@@ -205,6 +205,7 @@ async function refresh() {
   $("#logout").classList.toggle("hidden", !me);
   $("#accountOpen").classList.toggle("hidden", !me);
   $("#accountSettings").classList.add("hidden");
+  $("#accountOpen").setAttribute("aria-expanded", "false");
 
   $("#admin").classList.toggle(
     "hidden",
@@ -240,8 +241,10 @@ async function loadAccountSettings() {
 
 $("#accountOpen").onclick = () => {
   const section = $("#accountSettings");
-  section.classList.toggle("hidden");
-  if (!section.classList.contains("hidden")) {
+  const opening = section.classList.contains("hidden");
+  section.classList.toggle("hidden", !opening);
+  $("#accountOpen").setAttribute("aria-expanded", String(opening));
+  if (opening) {
     loadAccountSettings();
     section.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
   }
