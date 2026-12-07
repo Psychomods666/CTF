@@ -572,7 +572,7 @@ async function loadAdmin() {
                     <td>${canManage && u.role !== "super_admin" ? `
                       <label class="inline-check"><input type="checkbox" data-user-active="${u.id}" ${u.active ? "checked" : ""}> ACTIVE</label>
                     ` : (u.active ? "ACTIVE" : "SUSPENDED")}</td>
-                    ${canManage ? `<td>${u.role !== "super_admin" ? `<button class="filter" data-save-user="${u.id}">SAVE</button>` : "PROTECTED"}</td>` : ""}
+                    ${canManage ? `<td>${u.role !== "super_admin" ? `<button class="filter" data-save-user="${u.id}">SAVE</button><button class="filter danger" data-delete-user="${u.id}">DELETE</button>` : "PROTECTED"}</td>` : ""}
                   </tr>
                 `).join("")}
               </tbody>
@@ -596,6 +596,21 @@ async function loadAdmin() {
           } catch (err) { toast(err.message); }
         };
       });
+
+      box.querySelectorAll("[data-delete-user]").forEach(btn => {
+        btn.onclick = async () => {
+          const id = Number(btn.dataset.deleteUser);
+          const target = rows.find(u => u.id === id);
+          if (!target) return;
+          if (!confirm("Permanently delete @" + target.username + "? This removes the account, solve records and leaderboard score. Audit history is retained with the actor anonymised. This cannot be undone.")) return;
+          try {
+            await api("/admin/users/" + id, {method:"DELETE"});
+            toast("User permanently deleted");
+            await loadAdmin();
+            await loadLeaderboard();
+          } catch (err) { toast(err.message); }
+        };
+      });
     }
 
     // SETTINGS
@@ -607,6 +622,7 @@ async function loadAdmin() {
       }
 
       const s = await api("/admin/settings");
+      const comp = s.competition || {};
 
       box.innerHTML = `
         <div class="panel">
@@ -681,8 +697,22 @@ async function loadAdmin() {
               MAINTENANCE MODE
             </label>
 
+            <div class="settings-subhead span2"><span>GLOBAL COMPETITION / TOP OPERATORS</span><small>Public scoreboard configuration</small></div>
+            <label>COMPETITION TITLE<input name="comp_title" maxlength="80" value="${esc(comp.title || "GLOBAL COMPETITION")}"></label>
+            <label>SEASON LABEL<input name="comp_season" maxlength="80" value="${esc(comp.season || "SEASON 01")}"></label>
+            <label>SECTION HEADING<input name="comp_subtitle" maxlength="80" value="${esc(comp.subtitle || "TOP OPERATORS")}"></label>
+            <label>STATUS<select name="comp_status">${["upcoming","live","paused","completed"].map(x => `<option value="${x}" ${(comp.status || "live") === x ? "selected" : ""}>${x.toUpperCase()}</option>`).join("")}</select></label>
+            <label class="span2">DESCRIPTION<textarea name="comp_description" maxlength="500">${esc(comp.description || "The operators leading the arena.")}</textarea></label>
+            <label>START DATE / TIME<input name="comp_starts" type="datetime-local" value="${esc(comp.starts_at || "")}"></label>
+            <label>END DATE / TIME<input name="comp_ends" type="datetime-local" value="${esc(comp.ends_at || "")}"></label>
+            <label>TOP OPERATORS TO DISPLAY<input name="comp_max" type="number" min="3" max="100" value="${Number(comp.max_operators || 20)}"></label>
+            <label><input type="checkbox" name="comp_visible" ${comp.leaderboard_visible !== false ? "checked" : ""}> SHOW PUBLIC LEADERBOARD</label>
+            <label><input type="checkbox" name="comp_scores" ${comp.show_scores !== false ? "checked" : ""}> SHOW SCORES</label>
+            <label><input type="checkbox" name="comp_solves" ${comp.show_solves !== false ? "checked" : ""}> SHOW SOLVE COUNTS</label>
+            <label><input type="checkbox" name="comp_top3" ${comp.highlight_top_three !== false ? "checked" : ""}> HIGHLIGHT TOP THREE</label>
+
             <button class="btn primary span2">
-              SAVE CONFIGURATION
+              SAVE ALL CONFIGURATION
             </button>
 
           </form>
@@ -727,6 +757,25 @@ async function loadAdmin() {
                 value: {
                   registration_open: f.has("registration_open"),
                   maintenance_mode: f.has("maintenance_mode")
+                }
+              })
+            }),
+            api("/admin/settings/competition", {
+              method: "PUT",
+              body: JSON.stringify({
+                value: {
+                  title: f.get("comp_title"),
+                  season: f.get("comp_season"),
+                  subtitle: f.get("comp_subtitle"),
+                  description: f.get("comp_description"),
+                  status: f.get("comp_status"),
+                  starts_at: f.get("comp_starts"),
+                  ends_at: f.get("comp_ends"),
+                  max_operators: Number(f.get("comp_max")),
+                  leaderboard_visible: f.has("comp_visible"),
+                  show_scores: f.has("comp_scores"),
+                  show_solves: f.has("comp_solves"),
+                  highlight_top_three: f.has("comp_top3")
                 }
               })
             })
@@ -923,6 +972,17 @@ async function applyConfig() {
       c.world.enabled === false
         ? "WORLD ENGINE / OFFLINE"
         : "WORLD ENGINE / ACTIVE";
+
+    const comp = c.competition || {};
+    const eyebrow = $("#competitionEyebrow");
+    const heading = $("#competitionHeading");
+    const subtitle = $("#competitionSubheading");
+    const status = $("#competitionStatus");
+    if (eyebrow) eyebrow.textContent = (comp.title || "GLOBAL COMPETITION") + " / " + (comp.season || "SEASON 01");
+    if (heading) heading.textContent = comp.subtitle || "TOP OPERATORS";
+    if (subtitle) subtitle.textContent = comp.description || "The operators leading the arena.";
+    if (status) status.textContent = (comp.status || "LIVE").toUpperCase();
+    $("#rankings").classList.toggle("hidden", comp.leaderboard_visible === false);
 
   } catch (e) {
     console.error("Configuration loading failed:", e);
