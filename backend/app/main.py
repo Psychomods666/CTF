@@ -1008,7 +1008,7 @@ def get_settings(
 ):
     return {
         key: setting_json(db, key, {})
-        for key in ("brand", "world", "site")
+        for key in ("brand", "world", "site", "competition", "interface")
     }
 
 
