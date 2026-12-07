@@ -368,7 +368,7 @@ def user_dep(
 ):
     user = current_user(request, db)
     site = setting_json(db, "site", {})
-    if site.get("maintenance_mode") is True and user.role not in ADMIN_ROLES:
+    if site.get("maintenance_mode") is True and user.role not in set(ADMIN_ROLES) | set(CONTENT_ROLES):
         raise HTTPException(503, "PSYCHOMODS CTF is under maintenance. Please try again soon.")
     return user
 
@@ -825,11 +825,12 @@ def submit(
     meta = setting_json(db, f"challenge_meta_{challenge.id}", {}) or {}
     hint_prefix = f"hint_{user.id}_{challenge.id}_"
     unlocked_hints = db.scalars(
-        select(Setting).where(Setting.key.like(hint_prefix + "%"))
+        select(Setting).where(Setting.key.like("hint_%"))
     ).all()
     penalty = sum(
         int(json.loads(item.value).get("penalty", 0))
         for item in unlocked_hints
+        if item.key.startswith(hint_prefix)
     )
     awarded_points = max(0, challenge.points - penalty)
 
