@@ -258,6 +258,17 @@ app = FastAPI(
 )
 
 
+@app.get("/")
+def service_root():
+    """Small root response for Vercel's deployment probes and operators."""
+    return {
+        "service": "psychomods-ctf-api",
+        "status": "ok",
+        "health": "/api/health",
+        "docs": "/docs",
+    }
+
+
 # --------------------------------------------------
 # CORS
 # --------------------------------------------------
@@ -432,6 +443,44 @@ def competition_state(db):
 # --------------------------------------------------
 # PRIVACY-SAFE WORLD TELEMETRY
 # --------------------------------------------------
+
+@app.get("/api/world/activity")
+def world_activity(db: Session = Depends(get_db)):
+    """Return anonymous, real challenge activity for the live world panel.
+
+    No usernames, email addresses, IPs, precise locations, or account IDs are
+    exposed. The map represents challenge-sector activity, not player tracking.
+    """
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(hours=1)
+    category_rows = db.execute(
+        select(Challenge.category, func.count(Solve.id))
+        .join(Solve, Solve.challenge_id == Challenge.id)
+        .where(Solve.solved_at >= since)
+        .group_by(Challenge.category)
+    ).all()
+    latest_rows = db.execute(
+        select(Challenge.category, Challenge.title, Solve.solved_at)
+        .join(Solve, Solve.challenge_id == Challenge.id)
+        .where(Solve.solved_at >= since)
+        .order_by(Solve.solved_at.desc())
+        .limit(8)
+    ).all()
+    return {
+        "window": "1h",
+        "generated_at": now.isoformat(),
+        "recent_captures": sum(int(row[1]) for row in category_rows),
+        "sectors": [
+            {"category": str(category), "captures": int(count)}
+            for category, count in category_rows
+        ],
+        "recent_activity": [
+            {"category": str(category), "challenge": str(title), "captured_at": solved_at.isoformat()}
+            for category, title, solved_at in latest_rows
+        ],
+        "privacy": "anonymous aggregate activity; no player location tracking",
+    }
+
 
 @app.get("/api/world/telemetry")
 def world_telemetry(db: Session = Depends(get_db)):
@@ -1209,18 +1258,17 @@ def delete_user(
         raise HTTPException(403, "The Super Admin account is protected")
 
     username = target.username
-    # Preserve the audit trail while detaching historical events from the deleted account.
-    db.query(AuditLog).filter(AuditLog.actor_id == target.id).update(
-        {AuditLog.actor_id: None},
-        synchronize_session=False,
-    )
-    db.query(Solve).filter(Solve.user_id == target.id).delete(
-        synchronize_session=False,
-    )
-    db.delete(target)
+    # Anonymize rather than physically delete: retain FK integrity, historic captures,
+    # rankings and audit attribution while making the account impossible to use.
+    target.username = f"deleted-{target.id}"
+    target.email = f"deleted-{target.id}@users.invalid"
+    target.password_hash = hash_password(secrets.token_urlsafe(48))
+    target.role = "player"
+    target.is_active = False
+    target.email_verified = False
     db.flush()
-    audit(db, actor, "user.deleted", username, request)
-    return {"message": "User permanently deleted; solve records removed and audit history retained."}
+    audit(db, actor, "user.anonymized", username, request)
+    return {"message": "Account anonymized and disabled. Historical captures and audit records were preserved."}
 
 
 # --------------------------------------------------

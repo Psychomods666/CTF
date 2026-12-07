@@ -88,3 +88,47 @@ html[data-environment="data-core"] .world-nodes:before{background:linear-gradien
 .world-panel:focus-visible{outline:2px solid var(--lime);outline-offset:4px}
 .world-panel.is-dragging{cursor:grabbing;user-select:none}
 @media(pointer:fine){.world-panel{cursor:grab}.world-panel button{cursor:pointer}}
+
+
+/* Live operations map — real anonymous capture telemetry, never fabricated pins. */
+.live-world-panel{min-height:690px;padding-bottom:70px;background:radial-gradient(ellipse at 52% 48%,rgba(91,24,255,.11),transparent 43%),linear-gradient(145deg,#08100b,#050706 65%,#0c0814)}
+.live-world-panel:before{background-image:linear-gradient(rgba(183,255,0,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(183,255,0,.045) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at 52% 48%,#000 15%,transparent 78%)}
+.world-label{position:relative;z-index:3}
+.world-live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:#b7ff00;box-shadow:0 0 12px #b7ff00;animation:worldPulse 1.8s infinite}
+.world-map-heading{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:20px;padding:24px 26px 0;max-width:760px}
+.world-map-heading h2{font-size:clamp(30px,5vw,58px);letter-spacing:-.075em;margin:9px 0}
+.world-map-heading p{max-width:440px;color:#9aa69a;font-size:12px;line-height:1.7}
+.world-map-controls{display:flex;gap:7px;flex-wrap:wrap}
+.world-map-controls .filter{font-size:8px;white-space:nowrap}
+.world-nodes{z-index:2;inset:165px 5% 145px}
+.world-nodes button{min-width:116px;padding:12px 14px;background:rgba(5,12,7,.82);border-color:#b7ff0060;backdrop-filter:blur(12px);text-align:left;box-shadow:0 0 0 1px #b7ff000a,0 0 28px #b7ff0014}
+.world-nodes button b{display:block;font:600 10px var(--mono);letter-spacing:.16em}
+.world-nodes button span{font:7px var(--mono);letter-spacing:.08em;color:#91a18a}
+.world-nodes button.has-activity{border-color:#b7ff00;box-shadow:0 0 0 1px #b7ff0022,0 0 28px #b7ff0030}
+.world-nodes button.has-activity:after{content:"";position:absolute;inset:-5px;border:1px solid #b7ff0060;animation:worldRing 2.4s infinite;pointer-events:none}
+.world-activity{position:absolute;z-index:3;right:22px;top:150px;width:min(300px,35%);max-height:245px;overflow:hidden;border:1px solid #ffffff1a;background:rgba(4,8,6,.72);backdrop-filter:blur(14px);box-shadow:0 16px 48px #0008}
+.world-activity-head{display:flex;justify-content:space-between;gap:8px;padding:12px 13px;border-bottom:1px solid #ffffff16;font:8px var(--mono);letter-spacing:.1em}
+.world-activity-head strong{color:#dbe6d7}
+.world-activity-head span{color:#8a9788;text-align:right}
+#worldActivityFeed{padding:5px 13px 10px;max-height:190px;overflow:auto}
+.world-activity-item{display:grid;grid-template-columns:7px 1fr;gap:9px;padding:9px 0;border-bottom:1px solid #ffffff0c;font:9px var(--mono);color:#c1cabe}
+.world-activity-item:last-child{border-bottom:0}
+.world-activity-item i{width:5px;height:5px;margin-top:4px;border-radius:50%;background:#b7ff00;box-shadow:0 0 9px #b7ff00}
+.world-activity-item small{display:block;color:#778475;margin-top:4px;font-size:7px}
+.world-empty{color:#879284;font:9px var(--mono);line-height:1.6}
+.world-caption{z-index:3}
+.world-foot{position:absolute;bottom:0;left:0;right:0;z-index:3}
+@keyframes worldPulse{50%{opacity:.35;box-shadow:0 0 3px #b7ff00}}
+@keyframes worldRing{0%{opacity:.7;transform:scale(.94)}100%{opacity:0;transform:scale(1.22)}}
+@media(max-width:760px){
+ .live-world-panel{min-height:760px}
+ .world-map-heading{padding:18px 18px 0;display:block}
+ .world-map-controls{margin-top:12px}
+ .world-nodes{inset:170px 3% 260px}
+ .world-nodes button{min-width:96px;padding:9px 10px}
+ .world-activity{top:auto;bottom:72px;left:14px;right:14px;width:auto;max-height:170px}
+ #worldActivityFeed{max-height:115px}
+ .world-caption{left:18px;bottom:235px}
+ .world-foot{font-size:7px;padding:12px}
+}
+@media(prefers-reduced-motion:reduce){.world-live-dot,.world-nodes button.has-activity:after{animation:none}}

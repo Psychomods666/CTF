@@ -61,18 +61,20 @@
   <div class="section-head"><div><div class="eyebrow">OPERATOR IDENTITY / SECURITY</div><h2>ACCOUNT <span class="lime">SETTINGS</span></h2><p class="muted">Manage your profile, email verification and password.</p></div></div>
   <div class="panel account-settings-panel"><form id="profileSettingsForm" class="admin-form"><label>USERNAME<input name="username" minlength="3" maxlength="32" required></label><label>EMAIL ADDRESS<input name="email" type="email" required></label><label>CURRENT PASSWORD<input name="current_password" type="password" autocomplete="current-password" required></label><label>NEW PASSWORD <small class="muted">Leave blank to keep current password</small><input name="new_password" type="password" minlength="12" autocomplete="new-password"></label><div class="form-actions span2"><button class="btn primary">SAVE ACCOUNT SETTINGS</button><span class="muted" id="profileSettingsStatus" aria-live="polite"></span></div></form></div>
 </section>
-<section class="world-panel" id="worldPanel">
+<section class="world-panel live-world-panel" id="worldPanel" aria-label="Interactive live cyber activity map">
   <canvas id="world3d" class="world3d-canvas" aria-hidden="true"></canvas>
-  <div class="world-label"><span>LIVE WORLD MAP</span><span id="worldStatus">WORLD ENGINE / ACTIVE</span><span id="worldTelemetry" class="world-telemetry">SYNCING TELEMETRY</span></div>
-  <div class="world-caption"><strong>THE FRONTIER</strong><span>Drag to rotate · Arrow keys to explore · Select a node to filter missions</span></div>
-  <div class="world-nodes">
-    <button data-category="Web" style="--x:20%;--y:43%">WEB<span>01</span></button>
-    <button data-category="Crypto" style="--x:40%;--y:22%">CRYPTO<span>02</span></button>
-    <button data-category="Forensics" style="--x:63%;--y:36%">FORENSICS<span>03</span></button>
-    <button data-category="Network" style="--x:78%;--y:65%">NETWORK<span>04</span></button>
-    <button data-category="OSINT" style="--x:43%;--y:76%">OSINT<span>05</span></button>
+  <div class="world-label"><span><i class="world-live-dot"></i> LIVE ACTIVITY MAP</span><span id="worldStatus">CONNECTING TO WORLD ENGINE</span><span id="worldTelemetry" class="world-telemetry">SYNCING REAL ACTIVITY</span></div>
+  <div class="world-map-heading"><div><span class="eyebrow">GLOBAL CYBER OPERATIONS / REAL-TIME</span><h2>THE <span class="lime">NETWORK</span></h2><p>Explore live challenge sectors. Activity is aggregated from verified captures; operator locations are never exposed.</p></div><div class="world-map-controls"><button type="button" id="worldReset" class="filter">RESET VIEW</button><button type="button" id="worldPause" class="filter" aria-pressed="false">PAUSE FEED</button></div></div>
+  <div class="world-nodes" role="group" aria-label="Challenge sectors. Select a sector to filter missions.">
+    <button data-category="Web" style="--x:18%;--y:46%"><b>WEB</b><span data-count>0 CAPTURES / 1H</span></button>
+    <button data-category="Crypto" style="--x:39%;--y:22%"><b>CRYPTO</b><span data-count>0 CAPTURES / 1H</span></button>
+    <button data-category="Forensics" style="--x:64%;--y:35%"><b>FORENSICS</b><span data-count>0 CAPTURES / 1H</span></button>
+    <button data-category="Network" style="--x:82%;--y:61%"><b>NETWORK</b><span data-count>0 CAPTURES / 1H</span></button>
+    <button data-category="OSINT" style="--x:43%;--y:76%"><b>OSINT</b><span data-count>0 CAPTURES / 1H</span></button>
   </div>
-  <div class="world-foot"><span>SECTOR SELECTOR</span><span>NEURAL LINK ESTABLISHED</span></div>
+  <aside class="world-activity" aria-live="polite"><div class="world-activity-head"><strong>LIVE CAPTURE STREAM</strong><span id="worldLastSync">WAITING FOR FIRST SYNC</span></div><div id="worldActivityFeed"><p class="world-empty">No verified captures in the last hour.</p></div></aside>
+  <div class="world-caption"><strong>INTERACTIVE WORLD</strong><span>Drag to orbit · Arrow keys to navigate · Select a sector to filter missions</span></div>
+  <div class="world-foot"><span>ANONYMOUS AGGREGATE TELEMETRY</span><span id="worldPrivacy">NO PLAYER LOCATION TRACKING</span></div>
 </section>
 <section id="missions" class="section">
   <div class="section-head"><div><div class="eyebrow">MISSION DATABASE / 001</div><h2>ACTIVE <span class="lime">MISSIONS</span></h2></div><span class="muted" id="missionCount">AUTHENTICATE TO ACCESS</span></div>
@@ -97,5 +99,6 @@
 <script src="/boot.js" defer></script>
 <script src="/motion.js" defer></script>
 <script src="/experience.js" defer></script>
+<script src="/live-map.js" defer></script>
 <script type="module" src="/world3d.js"></script>
 </body></html>
