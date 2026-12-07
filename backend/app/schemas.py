@@ -44,3 +44,10 @@ class ChallengeUpdateIn(BaseModel):
 
 class VerificationResendIn(BaseModel):
     identity: str = Field(min_length=3, max_length=255)
+
+
+class ProfileUpdateIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    username: str | None = Field(default=None, min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_-]+$")
+    email: EmailStr | None = None
+    new_password: str | None = Field(default=None, min_length=12, max_length=128)
