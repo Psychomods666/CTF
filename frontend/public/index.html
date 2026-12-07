@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/cinematic.css">
+<link rel="stylesheet" href="/motion.css">
 <link rel="stylesheet" href="/admin.css">
 </head>
 <body class="is-booting">
@@ -40,7 +41,7 @@
 <header class="topbar">
   <a class="brand" href="#" aria-label="PSYCHOMODS CTF home"><img class="brand-logo" src="/logo.png" alt=""><span class="brand-mark-fallback" aria-hidden="true">PM</span><span id="brandName">PSYCHOMODS<span class="lime">.</span></span><small>CTF</small></a>
   <nav><a href="#missions">Missions</a><a href="#rankings">Rankings</a><a href="#about">About</a></nav>
-  <div class="top-actions"><span id="whoami" class="muted"></span><button id="loginOpen" class="btn ghost">LOGIN</button><button id="registerOpen" class="btn primary">JOIN ARENA</button><button id="logout" class="btn ghost hidden">LOGOUT</button></div>
+  <div class="top-actions"><span id="whoami" class="muted"></span><button id="loginOpen" class="btn ghost">LOGIN</button><button id="registerOpen" class="btn primary">JOIN ARENA</button><button id="accountOpen" class="btn ghost hidden">ACCOUNT</button><button id="logout" class="btn ghost hidden">LOGOUT</button></div>
 </header>
 <main>
 <section class="hero">
@@ -54,6 +55,10 @@
   <div class="section-head"><div><div class="eyebrow">OPERATOR PROFILE / PERSONAL INTELLIGENCE</div><h2>YOUR <span class="lime">PROGRESS</span></h2></div><span class="muted" id="profileRank">RANK —</span></div>
   <div id="profileStats" class="stats"></div>
   <div class="panel"><div class="admin-panel-head"><div><h3>Recent mission activity</h3><p class="muted">Your latest verified challenge captures.</p></div></div><div id="profileActivity" class="activity-list"><div class="empty">No activity yet.</div></div></div>
+</section>
+<section id="accountSettings" class="section hidden">
+  <div class="section-head"><div><div class="eyebrow">OPERATOR IDENTITY / SECURITY</div><h2>ACCOUNT <span class="lime">SETTINGS</span></h2><p class="muted">Manage your profile, email verification and password.</p></div></div>
+  <div class="panel account-settings-panel"><form id="profileSettingsForm" class="admin-form"><label>USERNAME<input name="username" minlength="3" maxlength="32" required></label><label>EMAIL ADDRESS<input name="email" type="email" required></label><label>CURRENT PASSWORD<input name="current_password" type="password" autocomplete="current-password" required></label><label>NEW PASSWORD <small class="muted">Leave blank to keep current password</small><input name="new_password" type="password" minlength="12" autocomplete="new-password"></label><div class="form-actions span2"><button class="btn primary">SAVE ACCOUNT SETTINGS</button><span class="muted" id="profileSettingsStatus" aria-live="polite"></span></div></form></div>
 </section>
 <section class="world-panel" id="worldPanel">
   <canvas id="world3d" class="world3d-canvas" aria-hidden="true"></canvas>
@@ -89,5 +94,6 @@
 <div id="toast" class="toast"></div>
 <script src="/app.js" defer></script>
 <script src="/boot.js" defer></script>
+<script src="/motion.js" defer></script>
 <script type="module" src="/world3d.js"></script>
 </body></html>

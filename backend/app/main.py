@@ -35,6 +35,7 @@ from .schemas import (
     SubmitFlagIn,
     ChallengeUpdateIn,
     VerificationResendIn,
+    ProfileUpdateIn,
 )
 from .security import (
     hash_password,
@@ -608,6 +609,7 @@ def login(
     return {
         "id": user.id,
         "username": user.username,
+        "email": user.email,
         "role": user.role,
     }
 
@@ -968,6 +970,7 @@ def player_profile(
     return {
         "id": user.id,
         "username": user.username,
+        "email": user.email,
         "role": user.role,
         "email_verified": user.email_verified,
         "joined_at": user.created_at.isoformat(),
@@ -977,6 +980,55 @@ def player_profile(
         "published_challenges": int(total_challenges),
         "last_solve_at": solve_rows[2].isoformat() if solve_rows[2] else None,
     }
+
+
+@app.put("/api/me/profile")
+def update_my_profile(
+    data: ProfileUpdateIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(user_dep),
+):
+    if not verify_password(data.current_password, user.password_hash):
+        raise HTTPException(403, "Current password is incorrect")
+
+    changed = []
+    if data.username is not None:
+        username = data.username.strip()
+        duplicate = db.scalar(select(User).where(User.username == username, User.id != user.id))
+        if duplicate:
+            raise HTTPException(409, "Username is already in use")
+        if username != user.username:
+            user.username = username
+            changed.append("username")
+
+    if data.email is not None:
+        email = str(data.email).strip().lower()
+        duplicate = db.scalar(select(User).where(User.email == email, User.id != user.id))
+        if duplicate:
+            raise HTTPException(409, "Email address is already in use")
+        if email != user.email:
+            if not smtp_ready():
+                raise HTTPException(503, "Email verification service is not configured; email cannot be changed yet")
+            user.email = email
+            user.email_verified = False
+            changed.append("email")
+
+    if data.new_password:
+        if data.new_password == data.current_password:
+            raise HTTPException(400, "Choose a new password different from the current password")
+        user.password_hash = hash_password(data.new_password)
+        changed.append("password")
+
+    db.commit()
+    if "email" in changed:
+        try:
+            issue_verification(db, user)
+        except Exception:
+            raise HTTPException(503, "Profile saved, but verification email could not be sent. Use resend verification after mail service is restored.")
+
+    audit(db, user, "profile.updated", ",".join(changed) or "no changes", request)
+    return {"message": "Profile updated" + ("; verify your new email before your next login" if "email" in changed else ""), "email_verified": user.email_verified}
 
 
 @app.get("/api/me/activity")
@@ -1441,6 +1493,32 @@ def delete_challenge(
     return {
         "message": "Challenge archived and hidden from players. Solve history preserved.",
     }
+
+
+@app.delete("/api/admin/challenges/{challenge_id}/permanent")
+def permanently_delete_challenge(
+    challenge_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: User = Depends(role_dep(*SUPER_ROLES)),
+):
+    challenge = db.get(Challenge, challenge_id)
+    if not challenge:
+        raise HTTPException(404, "Challenge not found")
+    solves = db.scalar(select(func.count(Solve.id)).where(Solve.challenge_id == challenge_id)) or 0
+    if solves:
+        raise HTTPException(409, f"This challenge has {solves} solve record(s). Archive it instead to preserve competition history.")
+    slug = challenge.slug
+    meta = db.get(Setting, f"challenge_meta_{challenge_id}")
+    if meta:
+        db.delete(meta)
+    for item in db.scalars(select(Setting).where(Setting.key.like(f"hint_%_{challenge_id}_%"))).all():
+        if item.key.startswith("hint_") and item.key.split("_")[2:3] == [str(challenge_id)]:
+            db.delete(item)
+    db.delete(challenge)
+    db.flush()
+    audit(db, actor, "challenge.permanently_deleted", slug, request)
+    return {"message": "Challenge permanently deleted. No solve history existed."}
 
 
 # --------------------------------------------------

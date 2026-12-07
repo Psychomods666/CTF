@@ -203,6 +203,8 @@ async function refresh() {
   $("#loginOpen").classList.toggle("hidden", !!me);
   $("#registerOpen").classList.toggle("hidden", !!me);
   $("#logout").classList.toggle("hidden", !me);
+  $("#accountOpen").classList.toggle("hidden", !me);
+  $("#accountSettings").classList.add("hidden");
 
   $("#admin").classList.toggle(
     "hidden",
@@ -222,21 +224,59 @@ async function refresh() {
   await loadChallenges();
   await loadLeaderboard();
 
+  if (me) await loadAccountSettings();
   if (me && me.role === "player") await loadPlayerDashboard();
   if (me && me.role !== "player") await loadAdmin();
 }
+
+
+async function loadAccountSettings() {
+  try {
+    const profile = await api("/me/profile");
+    const form = $("#profileSettingsForm");
+    if (form) { form.elements.username.value = profile.username || ""; form.elements.email.value = profile.email || ""; }
+  } catch (error) { console.warn("Account settings could not be loaded:", error); }
+}
+
+$("#accountOpen").onclick = () => {
+  const section = $("#accountSettings");
+  section.classList.toggle("hidden");
+  if (!section.classList.contains("hidden")) {
+    loadAccountSettings();
+    section.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
+  }
+};
 
 // PLAYER PROFILE AND ACTIVITY
 async function loadPlayerDashboard() {
   try {
     const result = await Promise.all([api("/me/profile"), api("/me/activity?limit=12")]);
     const profile = result[0], activity = result[1];
+    const profileForm = $("#profileSettingsForm");
+    if (profileForm) { profileForm.elements.username.value = profile.username || ""; profileForm.elements.email.value = profile.email || ""; }
     $("#profileRank").textContent = "GLOBAL RANK #" + profile.rank;
     const metrics = [["TOTAL SCORE", profile.score + " XP"], ["MISSIONS CAPTURED", profile.solves], ["GLOBAL RANK", "#" + profile.rank], ["MISSIONS AVAILABLE", profile.published_challenges]];
     $("#profileStats").innerHTML = metrics.map(x => '<div class="stat"><strong>' + esc(x[1]) + '</strong><span>' + esc(x[0]) + '</span></div>').join("");
     $("#profileActivity").innerHTML = activity.length ? activity.map(item => '<div class="activity-item"><div><b>' + esc(item.challenge) + '</b><small>' + esc(item.category) + ' · +' + Number(item.points) + ' XP</small></div><time>' + esc(new Date(item.created_at).toLocaleString()) + '</time></div>').join("") : '<div class="empty">No captures yet. Complete your first mission to start your operator record.</div>';
   } catch (error) { $("#profileStats").innerHTML = '<div class="empty">' + esc(error.message) + '</div>'; }
 }
+
+const profileSettingsForm = $("#profileSettingsForm");
+if (profileSettingsForm) profileSettingsForm.onsubmit = async event => {
+  event.preventDefault();
+  const form = new FormData(profileSettingsForm);
+  const payload = {current_password: form.get("current_password"), username: form.get("username"), email: form.get("email")};
+  if (form.get("new_password")) payload.new_password = form.get("new_password");
+  const status = $("#profileSettingsStatus");
+  status.textContent = "SAVING…";
+  try {
+    const result = await api("/me/profile", {method:"PUT", body:JSON.stringify(payload)});
+    status.textContent = result.message;
+    profileSettingsForm.elements.current_password.value = "";
+    profileSettingsForm.elements.new_password.value = "";
+    await refresh();
+  } catch (error) { status.textContent = error.message; }
+};
 
 // LOAD CHALLENGES
 async function loadChallenges() {
@@ -519,7 +559,7 @@ async function loadAdmin() {
                     <td>${c.published ? "PUBLISHED" : "UNPUBLISHED"}</td>
                     <td class="action-cell">
                       <button class="filter" data-edit-challenge="${c.id}">EDIT</button>
-                      <button class="filter" data-toggle-challenge="${c.id}" data-published="${c.published ? "1" : "0"}">${c.published ? "ARCHIVE" : "PUBLISH"}</button>
+                      <button class="filter" data-toggle-challenge="${c.id}" data-published="${c.published ? "1" : "0"}">${c.published ? "ARCHIVE" : "PUBLISH"}</button>${me.role === "super_admin" && Number(c.solve_count) === 0 ? `<button class="filter danger" data-hard-delete-challenge="${c.id}">DELETE</button>` : ""}
                     </td>
                   </tr>
                 `).join("") || '<tr><td colspan="6">No challenges created yet.</td></tr>'}
@@ -592,6 +632,18 @@ async function loadAdmin() {
       $("#newChallenge").onclick = () => renderEditor(null);
       box.querySelectorAll("[data-edit-challenge]").forEach(btn => {
         btn.onclick = () => renderEditor(rows.find(c => c.id === Number(btn.dataset.editChallenge)));
+      });
+      box.querySelectorAll("[data-hard-delete-challenge]").forEach(btn => {
+        btn.onclick = async () => {
+          const challenge = rows.find(c => c.id === Number(btn.dataset.hardDeleteChallenge));
+          if (!challenge || Number(challenge.solve_count) > 0) return;
+          if (!confirm("Permanently delete this challenge? This cannot be undone.")) return;
+          try {
+            await api("/admin/challenges/" + challenge.id + "/permanent", {method:"DELETE"});
+            toast("Challenge permanently deleted");
+            await loadAdmin();
+          } catch (err) { toast(err.message); }
+        };
       });
       box.querySelectorAll("[data-toggle-challenge]").forEach(btn => {
         btn.onclick = async () => {
@@ -936,8 +988,8 @@ async function loadAdmin() {
         <div class="panel">
           <h3>Security & activity audit</h3>
           <form id="auditFilters" class="admin-form audit-filters">
-            <label>FROM<input name="date_from" type="date"></label>
-            <label>TO<input name="date_to" type="date"></label>
+            <label>FROM DATE & TIME<input name="date_from" type="datetime-local"></label>
+            <label>TO DATE & TIME<input name="date_to" type="datetime-local"></label>
             <label>ACTOR<input name="actor_name" placeholder="Username"></label>
             <label>ACTION<input name="action" placeholder="e.g. admin.created"></label>
             <label>TARGET<input name="target" placeholder="Username or challenge"></label>
@@ -965,8 +1017,8 @@ async function loadAdmin() {
         }
         const from = f.get("date_from");
         const to = f.get("date_to");
-        if (from) params.set("date_from", new Date(from + "T00:00:00").toISOString());
-        if (to) params.set("date_to", new Date(to + "T23:59:59").toISOString());
+        if (from) params.set("date_from", new Date(from).toISOString());
+        if (to) params.set("date_to", new Date(to).toISOString());
         currentParams = params;
         await renderAudit(currentParams);
       };
@@ -1266,5 +1318,6 @@ resize();
 draw();
 
 // INITIALIZE APPLICATION
-applyConfig();
-refresh();
+window.PSYCHOMODS_APP_READY = Promise.all([applyConfig(), refresh()]).then(() => {
+  window.dispatchEvent(new Event("psychomods:app-ready"));
+});
