@@ -54,3 +54,12 @@
   .challenge-card,.btn,.filter,.data-table tbody tr{transition:none!important}
   .challenge-card:hover{transform:none}
 }
+
+/* Environment presets: distinct visual identities, not merely a settings label. */
+html[data-environment="void-grid"] .world-panel{background-color:#07060d;background-image:linear-gradient(#5b18ff12 1px,transparent 1px),linear-gradient(90deg,#5b18ff12 1px,transparent 1px)}
+html[data-environment="void-grid"] .world-nodes button{border-color:#8e70ff80;color:#c3b2ff;box-shadow:0 0 25px #5b18ff22}
+html[data-environment="void-grid"] .world-nodes:before{background:linear-gradient(90deg,transparent,#5b18ff,#b7ff00,transparent)}
+html[data-environment="data-core"] .world-panel{background-color:#061012;background-image:linear-gradient(#00d9ff12 1px,transparent 1px),linear-gradient(90deg,#00d9ff12 1px,transparent 1px)}
+html[data-environment="data-core"] .world-nodes button{border-color:#00d9ff80;color:#75eaff;box-shadow:0 0 25px #00d9ff20}
+html[data-environment="data-core"] .world-nodes:before{background:linear-gradient(90deg,transparent,#00d9ff,#b7ff00,transparent)}
+@media(prefers-reduced-motion:reduce){#world{display:none}.world-panel,.world-nodes button{animation:none!important;transition:none!important}}
