@@ -287,7 +287,11 @@ def user_dep(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    return current_user(request, db)
+    user = current_user(request, db)
+    site = setting_json(db, "site", {})
+    if site.get("maintenance_mode") is True and user.role not in ADMIN_ROLES:
+        raise HTTPException(503, "PSYCHOMODS CTF is under maintenance. Please try again soon.")
+    return user
 
 
 def role_dep(*roles):
@@ -330,12 +334,17 @@ def competition_state(db):
     except ValueError:
         start = end = None
     now = datetime.now(timezone.utc)
-    if status in ("live", "upcoming"):
+    # Preserve an explicitly configured upcoming state when no start date is set.
+    # A live event may still transition automatically from its schedule.
+    if status == "live":
         if start and now < start:
             status = "upcoming"
         elif end and now > end:
             status = "completed"
-        else:
+    elif status == "upcoming":
+        if end and now > end:
+            status = "completed"
+        elif start and now >= start:
             status = "live"
     return config, status, start, end
 
@@ -363,6 +372,9 @@ def register(
     db: Session = Depends(get_db),
 ):
     site = setting_json(db, "site", {})
+
+    if site.get("maintenance_mode") is True:
+        raise HTTPException(503, "Registration is unavailable during maintenance.")
 
     if site.get("registration_open") is False:
         raise HTTPException(
@@ -645,7 +657,24 @@ def submit(
         )
     )
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # A parallel submission may have won the unique user/challenge race.
+        db.rollback()
+        already_solved = db.scalar(
+            select(Solve).where(
+                Solve.user_id == user.id,
+                Solve.challenge_id == challenge.id,
+            )
+        )
+        if already_solved:
+            return {
+                "correct": True,
+                "already_solved": True,
+                "message": "Already solved",
+            }
+        raise
 
     audit(
         db,
