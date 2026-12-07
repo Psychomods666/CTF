@@ -72,3 +72,13 @@ html[data-environment="data-core"] .world-nodes:before{background:linear-gradien
 .world3d-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.78}.world-panel>.world-label,.world-panel>.world-caption,.world-panel>.world-nodes,.world-panel>.world-foot{position:relative;z-index:2}.world-panel>.world-caption{position:absolute}.world-telemetry{max-width:52%;text-align:right;color:var(--lime);font:8px var(--mono);letter-spacing:.08em}@media(max-width:650px){.world-telemetry{max-width:60%;font-size:7px;line-height:1.5}.world-label{gap:10px;flex-wrap:wrap}}
 
 .world-panel>.world-nodes{position:absolute}
+
+
+/* Mobile authenticated navigation: keep PROFILE, SETTINGS and LOGOUT reachable without horizontal overflow. */
+@media(max-width:560px){
+  .topbar{height:auto;min-height:65px;padding:10px 4vw;flex-wrap:wrap;gap:8px}
+  .topbar .brand{flex:0 0 auto}
+  .top-actions{width:100%;justify-content:flex-end;flex-wrap:wrap;gap:7px}
+  .top-actions .btn{padding:9px 10px;font-size:9px;white-space:nowrap}
+  #operatorDashboard,#accountSettings{scroll-margin-top:125px}
+}
