@@ -489,9 +489,6 @@ def register(
             "Registration is currently closed",
         )
 
-    if not smtp_ready():
-        raise HTTPException(503, "Administrator invitation email is not configured.")
-
     email = data.email.strip().lower()
     username = data.username.strip()
 
@@ -572,9 +569,6 @@ def login(
         )
     )
 
-    if user and not user.email_verified:
-        raise HTTPException(403, "Verify your email address before logging in.")
-
     if (
         not user
         or not verify_password(
@@ -587,6 +581,9 @@ def login(
             401,
             "Invalid credentials",
         )
+
+    if not user.email_verified:
+        raise HTTPException(403, "Verify your email address before logging in.")
 
     token = create_token(user)
 
@@ -1707,6 +1704,8 @@ def create_admin(
     db: Session = Depends(get_db),
     actor: User = Depends(role_dep(*SUPER_ROLES)),
 ):
+    if not smtp_ready():
+        raise HTTPException(503, "Administrator invitation email is not configured.")
     email = data.email.strip().lower()
     username = data.username.strip()
 
