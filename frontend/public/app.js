@@ -204,12 +204,24 @@ async function refresh() {
     );
   }
 
+  $("#operatorDashboard").classList.toggle("hidden", !me || me.role !== "player");
   await loadChallenges();
   await loadLeaderboard();
 
-  if (me && me.role !== "player") {
-    await loadAdmin();
-  }
+  if (me && me.role === "player") await loadPlayerDashboard();
+  if (me && me.role !== "player") await loadAdmin();
+}
+
+// PLAYER PROFILE AND ACTIVITY
+async function loadPlayerDashboard() {
+  try {
+    const result = await Promise.all([api("/me/profile"), api("/me/activity?limit=12")]);
+    const profile = result[0], activity = result[1];
+    $("#profileRank").textContent = "GLOBAL RANK #" + profile.rank;
+    const metrics = [["TOTAL SCORE", profile.score + " XP"], ["MISSIONS CAPTURED", profile.solves], ["GLOBAL RANK", "#" + profile.rank], ["MISSIONS AVAILABLE", profile.published_challenges]];
+    $("#profileStats").innerHTML = metrics.map(x => '<div class="stat"><strong>' + esc(x[1]) + '</strong><span>' + esc(x[0]) + '</span></div>').join("");
+    $("#profileActivity").innerHTML = activity.length ? activity.map(item => '<div class="activity-item"><div><b>' + esc(item.challenge) + '</b><small>' + esc(item.category) + ' · +' + Number(item.points) + ' XP</small></div><time>' + esc(new Date(item.created_at).toLocaleString()) + '</time></div>').join("") : '<div class="empty">No captures yet. Complete your first mission to start your operator record.</div>';
+  } catch (error) { $("#profileStats").innerHTML = '<div class="empty">' + esc(error.message) + '</div>'; }
 }
 
 // LOAD CHALLENGES
@@ -443,6 +455,16 @@ async function loadAdmin() {
           </p>
         </div>
       `;
+    }
+
+    // ANALYTICS
+    else if (adminTab === "analytics") {
+      const data = await api("/admin/analytics?days=30");
+      const t = data.totals || {};
+      const maxValue = Math.max(1, ...data.daily.map(d => Math.max(d.signups, d.solves)));
+      const cards = [["TOTAL OPERATORS",t.users],["VERIFIED ACCOUNTS",t.verified_users],["ACTIVE PLAYERS · 7D",t.active_players_7d],["TOTAL SOLVES",t.solves],["NEW OPERATORS · 30D",t.new_users_in_period],["SOLVES · 30D",t.solves_in_period]];
+      const bars = data.daily.map(d => '<div class="activity-day" title="' + d.date + ': ' + d.signups + ' signups, ' + d.solves + ' solves"><div class="bar-pair"><i class="signup-bar" style="height:' + Math.max(2,d.signups/maxValue*100) + '%"></i><i class="solve-bar" style="height:' + Math.max(2,d.solves/maxValue*100) + '%"></i></div><small>' + esc(d.date.slice(5)) + '</small></div>').join("");
+      box.innerHTML = '<div class="stats">' + cards.map(x => '<div class="stat"><strong>' + Number(x[1] || 0).toLocaleString() + '</strong><span>' + x[0] + '</span></div>').join("") + '</div><div class="panel"><div class="admin-panel-head"><div><h3>Platform activity · 30 days</h3><p class="muted">Daily account registrations and successful challenge captures.</p></div><span class="muted">LIVE DATABASE AGGREGATES</span></div><div class="analytics-legend"><span><i class="signup-key"></i> SIGNUPS</span><span><i class="solve-key"></i> SOLVES</span></div><div class="activity-chart">' + bars + '</div></div><div class="panel"><h3>Platform inventory</h3><p class="muted">' + Number(t.published_challenges || 0) + ' published missions out of ' + Number(t.challenges || 0) + ' total challenge records. Activity counts are based on actual account and solve timestamps.</p></div>';
     }
 
     // CHALLENGES
