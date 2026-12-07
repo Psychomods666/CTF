@@ -4,6 +4,8 @@ import json
 import re
 import secrets
 import hashlib
+import smtplib
+from email.message import EmailMessage
 from pathlib import Path
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone, timedelta
@@ -280,6 +282,65 @@ app.add_middleware(
 
 
 # --------------------------------------------------
+# EMAIL VERIFICATION DELIVERY
+# --------------------------------------------------
+
+def smtp_ready():
+    required = ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM")
+    return all(os.getenv(name) for name in required)
+
+
+def send_verification_email(email, username, token):
+    if not smtp_ready():
+        raise RuntimeError("Email verification is not configured. Set SMTP_HOST, SMTP_USER, SMTP_PASSWORD and SMTP_FROM.")
+    host = os.environ["SMTP_HOST"]
+    port = int(os.getenv("SMTP_PORT", "465"))
+    frontend_url = os.getenv("FRONTEND_URL", FRONTEND_ORIGINS[0] if FRONTEND_ORIGINS else "")
+    verify_url = os.getenv("API_PUBLIC_URL", "").rstrip("/") + "/api/auth/verify?token=" + token
+    message = EmailMessage()
+    message["Subject"] = "Verify your PSYCHOMODS CTF operator account"
+    message["From"] = os.environ["SMTP_FROM"]
+    message["To"] = email
+    message.set_content(
+        f"Hello {username},\n\n"
+        "Verify your PSYCHOMODS CTF account using the link below. "
+        "This link expires in 30 minutes.\n\n"
+        f"{verify_url}\n\n"
+        "If you did not request this account, you can ignore this email."
+    )
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=15) as server:
+            server.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=15) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+            server.send_message(message)
+
+
+def issue_verification(db, user):
+    # Store only a SHA-256 digest; the raw token exists only in the email.
+    for item in db.scalars(select(Setting).where(Setting.key.like("verify_%"))).all():
+        try:
+            if json.loads(item.value).get("user_id") == user.id:
+                db.delete(item)
+        except Exception:
+            continue
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    expires = datetime.now(timezone.utc) + timedelta(minutes=30)
+    db.add(Setting(
+        key="verify_" + token_hash,
+        value=json.dumps({"user_id": user.id, "expires_at": expires.isoformat()}),
+    ))
+    db.commit()
+    send_verification_email(user.email, user.username, token)
+
+
+# --------------------------------------------------
 # AUTHENTICATION HELPERS
 # --------------------------------------------------
 
@@ -371,6 +432,9 @@ def register(
     request: Request,
     db: Session = Depends(get_db),
 ):
+    if not smtp_ready():
+        raise HTTPException(503, "Account verification email is not configured yet. Please contact the platform administrator.")
+
     site = setting_json(db, "site", {})
 
     if site.get("maintenance_mode") is True:
@@ -381,6 +445,9 @@ def register(
             403,
             "Registration is currently closed",
         )
+
+    if not smtp_ready():
+        raise HTTPException(503, "Administrator invitation email is not configured.")
 
     email = data.email.strip().lower()
     username = data.username.strip()
@@ -421,6 +488,11 @@ def register(
             "Username or email already exists",
         )
 
+    try:
+        issue_verification(db, user)
+    except Exception:
+        raise HTTPException(503, "Account created but verification email could not be sent. Use the resend verification option after the mail service is restored.")
+
     audit(
         db,
         user,
@@ -432,7 +504,8 @@ def register(
     return {
         "id": user.id,
         "username": user.username,
-        "message": "Account created successfully. You can now log in.",
+        "message": "Account created. Check your email to verify it before logging in.",
+        "verification_required": True,
     }
 
 
@@ -455,6 +528,9 @@ def login(
             | (User.username == identity)
         )
     )
+
+    if user and not user.email_verified:
+        raise HTTPException(403, "Verify your email address before logging in.")
 
     if (
         not user
@@ -494,6 +570,61 @@ def login(
         "username": user.username,
         "role": user.role,
     }
+
+
+# --------------------------------------------------
+# AUTH: VERIFY / RESEND EMAIL
+# --------------------------------------------------
+
+@app.get("/api/auth/verify")
+def verify_email(token: str, db: Session = Depends(get_db)):
+    if not token or len(token) > 256:
+        raise HTTPException(400, "Invalid verification token")
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    key = "verify_" + token_hash
+    record = db.get(Setting, key)
+    if not record:
+        raise HTTPException(400, "Verification link is invalid or has already been used")
+    try:
+        payload = json.loads(record.value)
+        expires = datetime.fromisoformat(payload["expires_at"])
+    except Exception:
+        db.delete(record)
+        db.commit()
+        raise HTTPException(400, "Verification link is invalid")
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) > expires:
+        db.delete(record)
+        db.commit()
+        raise HTTPException(400, "Verification link expired. Request a new one.")
+    user = db.get(User, int(payload["user_id"]))
+    if not user:
+        db.delete(record)
+        db.commit()
+        raise HTTPException(404, "Account not found")
+    user.email_verified = True
+    db.delete(record)
+    db.commit()
+    return {"message": "Email verified. You can now log in."}
+
+
+@app.post("/api/auth/verification/resend")
+def resend_verification(data: VerificationResendIn, db: Session = Depends(get_db)):
+    identity = data.identity.strip()
+    user = db.scalar(select(User).where(
+        (User.email == identity.lower()) | (User.username == identity)
+    ))
+    # Avoid disclosing whether an email address or username is registered.
+    if not user or user.email_verified or not user.is_active:
+        return {"message": "If the account needs verification, a new link will be sent."}
+    if not smtp_ready():
+        raise HTTPException(503, "Email verification service is temporarily unavailable.")
+    try:
+        issue_verification(db, user)
+    except Exception:
+        raise HTTPException(503, "Verification email could not be sent. Try again later.")
+    return {"message": "If the account needs verification, a new link will be sent."}
 
 
 # --------------------------------------------------
@@ -1466,7 +1597,7 @@ def create_admin(
         password_hash=hash_password(data.password),
         role="admin",
         is_active=True,
-        email_verified=True,
+        email_verified=False,
     )
 
     db.add(new_admin)
@@ -1482,6 +1613,11 @@ def create_admin(
             "Username or email already exists",
         )
 
+    try:
+        issue_verification(db, new_admin)
+    except Exception:
+        raise HTTPException(503, "Administrator account was created, but the invitation email failed. Resend after restoring SMTP.")
+
     audit(
         db,
         actor,
@@ -1491,7 +1627,7 @@ def create_admin(
     )
 
     return {
-        "message": "Restricted admin created",
+        "message": "Administrator created. The invited operator must verify their email before logging in.",
     }
 
 
