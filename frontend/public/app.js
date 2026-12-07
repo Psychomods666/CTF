@@ -264,8 +264,12 @@ async function loadPlayerDashboard() {
     const profile = result[0], activity = result[1];
     const profileForm = $("#profileSettingsForm");
     if (profileForm) { profileForm.elements.username.value = profile.username || ""; profileForm.elements.email.value = profile.email || ""; }
-    $("#profileRank").textContent = "GLOBAL RANK #" + profile.rank;
-    const metrics = [["TOTAL SCORE", profile.score + " XP"], ["MISSIONS CAPTURED", profile.solves], ["GLOBAL RANK", "#" + profile.rank], ["MISSIONS AVAILABLE", profile.published_challenges]];
+    const rank = Number.isFinite(Number(profile.rank)) && Number(profile.rank) > 0 ? Number(profile.rank) : null;
+    const score = Number(profile.score ?? 0);
+    const solves = Number(profile.solves ?? 0);
+    const available = Number(profile.published_challenges ?? 0);
+    $("#profileRank").textContent = rank ? "GLOBAL RANK #" + rank : "GLOBAL RANK / UNRANKED";
+    const metrics = [["TOTAL SCORE", score + " XP"], ["MISSIONS CAPTURED", solves], ["GLOBAL RANK", rank ? "#" + rank : "UNRANKED"], ["MISSIONS AVAILABLE", available]];
     $("#profileStats").innerHTML = metrics.map(x => '<div class="stat"><strong>' + esc(x[1]) + '</strong><span>' + esc(x[0]) + '</span></div>').join("");
     $("#profileActivity").innerHTML = activity.length ? activity.map(item => '<div class="activity-item"><div><b>' + esc(item.challenge) + '</b><small>' + esc(item.category) + ' · +' + Number(item.points) + ' XP</small></div><time>' + esc(new Date(item.created_at).toLocaleString()) + '</time></div>').join("") : '<div class="empty">No captures yet. Complete your first mission to start your operator record.</div>';
   } catch (error) { $("#profileStats").innerHTML = '<div class="empty">' + esc(error.message) + '</div>'; }
