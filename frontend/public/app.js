@@ -2,9 +2,13 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 
-const API_BASE = location.hostname === "ctf-frontend-git-upgrade-psy-746bd4-ashwinjm2005-4318s-projects.vercel.app"
-  ? "https://backend-git-upgrade-psychomo-2775c0-ashwinjm2005-4318s-projects.vercel.app"
-  : "https://backend-pi-dun-74.vercel.app";
+const PREVIEW_API_BY_HOST = {
+  "ctf-frontend-git-upgrade-psy-746bd4-ashwinjm2005-4318s-projects.vercel.app":
+    "https://backend-git-upgrade-psychomo-2775c0-ashwinjm2005-4318s-projects.vercel.app",
+  "ctf-frontend-git-upgrade-psy-7a7aa7-ashwinjm2005-4318s-projects.vercel.app":
+    "https://backend-git-upgrade-psychomo-e58e6f-ashwinjm2005-4318s-projects.vercel.app"
+};
+const API_BASE = PREVIEW_API_BY_HOST[location.hostname] || "https://backend-pi-dun-74.vercel.app";
 
 let me = null;
 let authMode = "login";
