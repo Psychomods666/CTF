@@ -1017,8 +1017,14 @@ async function applyConfig() {
     if (subtitle) subtitle.textContent = comp.description || "The operators leading the arena.";
     if (status) status.textContent = (comp.status || "LIVE").toUpperCase();
     $("#rankings").classList.toggle("hidden", comp.leaderboard_visible === false);
-    document.documentElement.style.setProperty("--motion-intensity", String(Number(c.interface?.motion_intensity ?? 75) / 100));
-    document.documentElement.style.setProperty("--glow-intensity", String(Number(c.interface?.glow_intensity ?? 45) / 100));
+    const motionLevel = Number(c.interface?.motion_intensity ?? 75) / 100;
+    const glowLevel = Number(c.interface?.glow_intensity ?? 45) / 100;
+    document.documentElement.style.setProperty("--motion-intensity", String(motionLevel));
+    document.documentElement.style.setProperty("--motion-grid-duration", (9 * (2 - motionLevel)) + "s");
+    document.documentElement.style.setProperty("--motion-logo-duration", (4 * (2 - motionLevel)) + "s");
+    document.documentElement.style.setProperty("--glow-intensity", String(glowLevel));
+    document.documentElement.style.setProperty("--glow-blur", (16 * glowLevel / 0.45) + "px");
+    document.documentElement.style.setProperty("--glow-opacity", String(0.08 + glowLevel * 0.45));
     document.documentElement.dataset.density = c.interface?.density || "comfortable";
     document.documentElement.dataset.environment = c.world?.environment || "neon-frontier";
     worldCameraSpeed = Number(c.world?.camera_speed || 1);
