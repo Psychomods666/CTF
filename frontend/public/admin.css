@@ -75,3 +75,9 @@ body.world-particles-off #world{display:none!important}
 .competition-preview{box-shadow:0 0 calc(34px * var(--glow-intensity,.45)) #b7ff0012}
 .admin-content .panel,.admin-tabs{backdrop-filter:blur(12px)}
 @media(max-width:640px){.competition-preview strong{font-size:17px}.competition-preview b{font-size:25px}}
+
+/* Fine-grained animation and glow controls */
+body:not(.motion-off) .boot-grid{animation-duration:calc(9s * (2 - var(--motion-intensity,.75)))}
+body:not(.motion-off) .boot-logo-wrap{animation-duration:calc(4s * (2 - var(--motion-intensity,.75)))}
+.boot-logo-glow{opacity:calc(.08 + var(--glow-intensity,.45) * .45)}
+.boot-logo{filter:drop-shadow(0 0 calc(16px * var(--glow-intensity,.45)) #b7ff0088) drop-shadow(0 0 calc(38px * var(--glow-intensity,.45)) #5b18ff66)}
